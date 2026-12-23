@@ -2,210 +2,261 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="canonical" href="https://yuegu7800.github.io/yue-douyin-knowledge/" />
-    <meta property="og:url" content="https://yuegu7800.github.io/yue-douyin-knowledge/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none';img-src 'self';media-src 'self';style-src 'self';script-src 'self';connect-src 'none';base-uri 'none';form-action 'none'"
+      content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>留三秒给对方 · 月 · 抖音知识库 1.1.0</title>
+    <title>探知 Source Scout · 搜索抖音视频，把字幕和图文存进 Obsidian</title>
     <meta
       name="description"
-      content="两篇摘录，一场对读。选两句原文，写一场戏，保存为带出处的 Markdown 或 Obsidian 白板。再听三秒，找出画面和声音差的那个字。"
+      content="用关键词找抖音视频，或粘贴分享链接。筛选作品，批量提取字幕、语音和图文，保存为带出处的 Markdown 笔记。内含桌面插件安装教程与示例。"
     />
-    <meta property="og:title" content="留三秒给对方 · 月 · 抖音知识库 1.1.0" />
-    <meta property="og:description" content="把「沉默」从台词里删掉，写一场让人看得见的告别。" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="zh_CN" />
+    <link rel="canonical" href="https://yuegu7800.github.io/yue-douyin-knowledge/" />
+    <meta property="og:url" content="https://yuegu7800.github.io/yue-douyin-knowledge/" />
+    <meta property="og:title" content="探知 Source Scout · 把抖音视频和图文存成 Obsidian 笔记" />
     <meta
-      property="og:image"
-      content="https://yuegu7800.github.io/yue-douyin-knowledge/social-preview.jpg"
+      property="og:description"
+      content="粘贴链接，或按关键词搜索。选出有用的作品，保存带作者、时间点和原作链接的笔记。"
     />
+    <meta property="og:image" content="https://yuegu7800.github.io/yue-douyin-knowledge/social-preview.jpg" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
-    <meta property="og:image:alt" content="一只纸船穿过月光。把视频里的话，和旧笔记放在一起读。" />
+    <meta property="og:image:alt" content="探知 · 按关键词搜抖音视频，或粘贴分享链接提取笔记" />
+    <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="./moon.png" />
-    <link rel="stylesheet" href="./reader.css" />
+    <link rel="icon" href="moon.png" />
+    <link rel="stylesheet" href="scout.css" />
   </head>
-  <body>
-    <nav aria-label="页面导航">
-      <div class="wrap">
-        <a class="brand" href="#home"
+  <body id="top">
+    <header class="site">
+      <nav class="wrap" aria-label="主导航">
+        <a class="brand" href="#top"
           ><svg viewBox="0 0 100 100" aria-hidden="true">
             <path stroke-width="7" d="M46 8A42 42 0 1 0 91 64C61 76 30 45 46 8Z" />
             <path d="M61 13L91 32L61 51Z" fill="currentColor" /></svg
-          >月 · 抖音知识库 <span>1.1.0</span></a
+          >探知 <span>Source Scout</span></a
         >
         <div class="navlinks">
-          <a href="#sound">听力题</a
-          ><a
-            class="out"
-            href="https://github.com/yuegu7800/yue-douyin-knowledge/releases/tag/1.1.0"
-            target="_blank"
-            rel="noopener"
-            >发布页<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12" /></svg></a
-          ><button id="theme" aria-label="切换夜色" title="切换夜色"></button>
-        </div>
-      </div>
-    </nav>
-    <header class="hero" id="home">
-      <div class="wrap">
-        <div class="kicker">OBSIDIAN <i></i> 一分钟对读</div>
-        <h1>留三秒给对方</h1>
-        <p class="lede">读两句原文，<span>用一个动作写出告别。</span></p>
-      </div>
-    </header>
-    <main class="wrap">
-      <noscript
-        ><div class="notice">
-          这个练习需要 JavaScript。也可以直接<a
-            href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/1.1.0/docs/try.md"
-            >在 GitHub 阅读静态版</a
-          >。
-        </div></noscript
-      >
-      <section aria-labelledby="topic">
-        <div class="top">
-          <h2 id="topic"><span class="num">01</span><span id="topicName">两篇里的「沉默」</span></h2>
-          <button class="action" id="next">
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="M21 4v6h-6M3 20v-6h6M21 10A9 9 0 0 0 4 7M3 14a9 9 0 0 0 17 3" /></svg
-            >换一组
-          </button>
-        </div>
-        <div class="pair" id="pair" aria-live="polite"></div>
-        <div class="editor">
-          <div class="tabs" role="group" aria-label="写作提示">
-            <button aria-pressed="true">写场戏</button><button aria-pressed="false">找分歧</button
-            ><button aria-pressed="false">试一次</button>
-          </div>
-          <label for="thought" id="prompt"></label>
-          <textarea
-            id="thought"
-            rows="3"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="试着写下一个动作，或是你的一句回答……"
-          ></textarea>
-          <div class="ctrls">
-            <div class="indic">
-              <button id="openExample" aria-expanded="false" aria-controls="example">读一条示例</button
-              ><span id="privacy">只在本页暂存，关闭前请保存</span>
-            </div>
-            <div class="actions">
-              <button class="file alt" id="copy">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="8" y="8" width="13" height="13" rx="2" />
-                  <path d="M16 5V3H3v13h2" /></svg
-                >复制笔记</button
-              ><button class="file alt" id="canvas">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="3" width="7" height="10" rx="1" />
-                  <rect x="14" y="3" width="7" height="6" rx="1" />
-                  <rect x="3" y="17" width="7" height="4" rx="1" />
-                  <rect x="14" y="13" width="7" height="8" rx="1" /></svg
-                >保存白板</button
-              ><button class="file" id="save">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
-                >保存 Markdown
-              </button>
-            </div>
-          </div>
-          <aside id="example" hidden>
-            <span>一种写法</span>
-            <p></p>
-          </aside>
-          <p id="status" role="status">把导出文件放进「留三秒给对方」体验库，就能点回两篇原文。</p>
-          <label hidden id="fallback"
-            >复制下面的笔记<textarea id="fallbackText" rows="8" readonly></textarea>
-          </label>
-        </div>
-      </section>
-      <section class="listen" id="sound" aria-labelledby="listenTitle">
-        <div>
-          <span class="num">02</span>
-          <h2 id="listenTitle">你听到的是哪个字？</h2>
-          <p>同一句话，画面和声音有一处不同。听完选一个词，再打开文字对照。</p>
-          <button class="action" id="answer" aria-controls="reveal" aria-expanded="false">
-            查看文字对照
-          </button>
-          <div id="reveal" role="status" hidden></div>
-        </div>
-        <div>
-          <div class="audio">
-            <div class="top"><span>《月光和日出》· 合成语音</span><span>00:04.5</span></div>
-            <h3>请把这句话写进日记</h3>
-            <div class="top">
-              <button id="play" aria-label="播放三秒语音">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 21 12 6 21z" /></svg>
-              </button>
-              <div id="wave" class="wave" aria-hidden="true"></div>
-              <span id="hear">0:03</span>
-            </div>
-            <div class="choices" role="group" aria-label="你听到的是">
-              <button aria-pressed="false">日记</button><button aria-pressed="false">笔记</button>
-            </div>
-            <audio preload="metadata" src="./sound.wav" id="soundbite"></audio>
-          </div>
-        </div>
-      </section>
-      <section class="nextStep" aria-labelledby="start">
-        <h2 id="start"><span class="num">03</span>带回自己的笔记</h2>
-        <p>
-          解压体验库，在 Obsidian
-          里单独打开「留三秒给对方」，再把刚才保存的笔记或白板放进去。双击白板中间的文字，就能接着写。
-        </p>
-        <div class="actions">
-          <a
-            class="file"
-            target="_blank"
-            rel="noopener"
-            href="https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.1.0/yue-demo-1.1.0.zip"
-            >下载体验库</a
-          ><a
-            class="file alt"
-            href="https://community.obsidian.md/plugins/yue-douyin-knowledge"
-            target="_blank"
-            rel="noopener"
-            >在 Obsidian 安装</a
-          >
-        </div>
-        <p class="note">
-          桌面端启用 Yue Douyin Knowledge
-          后，点左侧月牙，在「回看」里搜一个词。提取抖音作品和对照新视频的字幕与语音需要<a
-            href="https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/tag/1.1.0"
-            target="_blank"
-            rel="noopener"
-            >本地服务</a
-          >。在线功能受平台限制。
-        </p>
-      </section>
-    </main>
-    <footer>
-      <div class="wrap">
-        <p>六篇虚构摘录 · 本页不读取你的笔记，也不上传输入内容。</p>
-        <div class="actions">
-          <a
-            href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/1.1.0/docs/GUIDE.md"
-            target="_blank"
-            rel="noopener"
-            >使用指南</a
-          ><a
-            href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/1.1.0/docs/EN.md"
-            target="_blank"
-            rel="noopener"
-            lang="en"
-            >English guide</a
-          ><a href="https://github.com/yuegu7800/yue-douyin-knowledge" target="_blank" rel="noopener"
+          <a href="#tour">操作演示</a><a href="#install">安装教程</a><a href="#faq">常见问题</a
+          ><a href="https://github.com/yuegu7800/yue-douyin-knowledge" class="repo"
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                stroke="none"
+                d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.79-.25.79-.56v-2.2c-3.24.7-3.92-1.37-3.92-1.37-.52-1.34-1.29-1.7-1.29-1.7-1.06-.71.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.26 3.38.96.1-.75.41-1.26.74-1.55-2.59-.29-5.31-1.3-5.31-5.74 0-1.27.45-2.31 1.19-3.12-.12-.29-.52-1.48.11-3.08 0 0 .97-.31 3.19 1.19a11 11 0 0 1 5.82 0c2.21-1.5 3.18-1.19 3.18-1.19.63 1.6.24 2.79.12 3.08a4.52 4.52 0 0 1 1.18 3.12c0 4.46-2.72 5.44-5.32 5.73.42.36.79 1.07.79 2.16v3.21c0 .31.22.68.8.56A11.6 11.6 0 0 0 12 .7Z"
+              /></svg
             >GitHub</a
           >
         </div>
+      </nav>
+    </header>
+    <main>
+      <section class="hero wrap" aria-labelledby="headline">
+        <div>
+          <p class="eyebrow"><span></span> Obsidian 桌面插件 <b>1.2.0</b></p>
+          <h1 id="headline">把抖音视频和图文<br />存成 <em>Obsidian</em> 笔记</h1>
+          <p class="lead">
+            粘贴分享链接，或按关键词找视频。筛选后批量提取字幕、语音和图文，保留作者、原作链接与时间点。
+          </p>
+          <div class="buttons">
+            <a class="primary" href="#install"
+              >安装探知
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v3h16v-3" /></svg
+            ></a>
+            <a class="secondary" href="#tour"
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 12 8-12 8Z" /></svg>看操作演示</a
+            >
+          </div>
+          <p class="meta">当前支持抖音 · 搜索与链接提取需要<a href="#service">本地服务</a></p>
+        </div>
+        <div class="sample" aria-label="视频与提取结果示例">
+          <div class="media">
+            <img src="backlight.jpg" width="1050" height="630" alt="原创示例插图，海边逆光拍摄的人物剪影" />
+            <span class="media-label">视频示例</span>
+            <div class="subtitles">先点一下屏幕上的人脸。</div>
+            <div class="time"><span>00:04</span><i></i><span>00:16</span></div>
+          </div>
+          <article class="note">
+            <div class="crumb">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 3h10l6 6v12H4zM14 3v6h6M8 13h8M8 17h5" /></svg
+              >抖音知识库 <span>/</span> 笔记示例 <b>.md</b>
+            </div>
+            <h2>逆光人像，脸太暗怎么办？</h2>
+            <div class="by">小满学摄影　·　画面字幕</div>
+            <p><time>00:00</time>让太阳落在人物的肩膀后面。</p>
+            <p><time>00:04</time><mark>先点一下屏幕上的人脸。</mark></p>
+            <p><time>00:08</time>慢慢调高曝光，留意天空的细节。</p>
+          </article>
+        </div>
+      </section>
+      <section id="tour" class="tour section">
+        <div class="wrap">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">操作演示</p>
+              <h2>从一条链接，或一个关键词开始</h2>
+            </div>
+            <p>以下是原创示例，演示不会连接抖音。</p>
+          </div>
+          <div class="walk">
+            <ol class="chapters" aria-label="选择演示步骤">
+              <li>
+                <button data-page="0" aria-pressed="true"><small>01</small><span>粘贴分享链接</span></button>
+                <p>抖音点「分享 → 复制链接」，在探知打开「收集 → 分享链接」。整段分享文案也可以。</p>
+              </li>
+              <li>
+                <button data-page="1" aria-pressed="false">
+                  <small>02</small><span>按关键词找视频</span>
+                </button>
+                <p>
+                  打开「发现 → 关键词」，输入主题点「查找」。按类型、标题或作者筛选，打开原作核对。勾选后点「导入所选」。
+                </p>
+              </li>
+              <li>
+                <button data-page="2" aria-pressed="false">
+                  <small>03</small><span>批量提取与查重</span>
+                </button>
+                <p>
+                  可以一次粘贴多条，也可以先存待处理。每轮最多 10
+                  条，失败项可单独重试。重复作品不会覆盖已有笔记。
+                </p>
+              </li>
+              <li>
+                <button data-page="3" aria-pressed="false"><small>04</small><span>查看成品笔记</span></button>
+                <p>
+                  默认保存在「抖音知识库」。打开原作核对出处，按时间找字幕，按页读图文。下次到「回看」搜原句。
+                </p>
+              </li>
+            </ol>
+            <div class="demo" id="demo">
+              <div class="bar">
+                <span>探知 <b>·</b> Source Scout</span><span>本地演示</span>
+              </div>
+              <div class="step" id="content" aria-live="polite">
+                <h3>收集 · 分享链接</h3>
+                <p>在插件中粘贴作品链接，选择「自动提取」，点「提取入库」。</p>
+                <noscript
+                  ><p>
+                    要试用演示，请开启 JavaScript。也可查阅下方安装步骤和<a
+                      href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/main/docs/GUIDE.md"
+                      >完整指南</a
+                    >。
+                  </p></noscript
+                >
+              </div>
+            </div>
+          </div>
+          <p class="caveat">
+            <strong>实际搜索</strong
+            >　配套服务会在本机浏览器中打开抖音。平台可能要求本人登录、验证或不返回结果。使用 1.2.0 本地服务时，可点「在专用浏览器查找」自行验证。也可点「在抖音网页搜索」，再将分享链接粘贴回「收集」。
+          </p>
+        </div>
+      </section>
+      <section class="section wrap setup" id="install">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">安装教程</p>
+            <h2>第一次使用，先装插件和本地服务</h2>
+          </div>
+          <a href="https://github.com/yuegu7800/yue-douyin-knowledge/releases/tag/1.2.0">查看版本说明 ↗</a>
+        </div>
+        <div class="install">
+          <div>
+            <h3><span>1</span> 在当前库启用插件</h3>
+            <p>
+              打开桌面端「设置 → 第三方插件」，允许使用社区插件后点「浏览」。搜索
+              <strong>Source Scout</strong>，安装后再点<strong>启用</strong>。若目录仍显示旧名，可搜 Yue
+              Douyin Knowledge。
+            </p>
+            <a class="secondary" href="https://community.obsidian.md/plugins/yue-douyin-knowledge"
+              >打开社区插件页 ↗</a
+            >
+          </div>
+          <div id="service">
+            <h3><span>2</span> 启动本地服务</h3>
+            <p>
+              Windows 先准备 64 位 Python 3.11+、FFmpeg 和 Chrome。解压服务包，首次双击
+              <code>setup-windows.bat</code>。安装成功后双击 <code>run-web.bat</code>，保持窗口打开。
+            </p>
+            <a
+              class="secondary"
+              href="https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/download/1.2.0/yue-douyin-knowledge-backend-1.2.0.zip"
+              >下载服务 ZIP ↓</a
+            >
+            <a href="https://github.com/yuegu7800/yue-douyin-knowledge-backend#readme">安装细节</a>
+          </div>
+          <div>
+            <h3><span>3</span> 打开探知并检查连接</h3>
+            <p>
+              点左侧月牙、右下角「探知」，或在命令面板搜「抖音」。点面板右上角的连接状态，确认服务地址和依赖。默认端口为
+              <code>5051</code>。
+            </p>
+            <a class="secondary" href="#tour">试着保存第一篇 ↑</a>
+          </div>
+        </div>
+        <p class="offline">
+          <b>只想先试一下？</b> 安装插件后，在「收集 → 文字摘录」粘贴文字，或打开
+          <a href="sample.srt" download="逆光人像.srt">示例字幕</a>，点「保存摘录」。这条路径无需启动服务。
+        </p>
+      </section>
+      <section class="extra section">
+        <div class="wrap columns">
+          <div>
+            <p class="eyebrow">使用指南</p>
+            <h2>入库以后</h2>
+            <p>
+              在「回看」里按作者、标题、原句或想法找笔记。用「字幕与语音对照」标记待核对的句子，另存校对稿。还可以挑两篇原文对读，把引用和想法放到白板。
+            </p>
+            <a href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/main/docs/GUIDE.md"
+              >完整使用指南 ↗</a
+            >
+          </div>
+          <div id="faq">
+            <h2>常见问题</h2>
+            <details>
+              <summary>更新后找不到月牙图标怎么办？</summary>
+              <p>
+                确认当前库的第三方插件列表中已启用 Source
+                Scout，然后重新加载。若隐藏了功能区，可点右下角「探知」，或用 Ctrl / Cmd + P
+                搜「抖音」。原插件 ID 和目录不变。
+              </p>
+            </details>
+            <details>
+              <summary>显示「服务离线」或「部分可用」怎么办？</summary>
+              <p>
+                运行配套服务，核对插件设置和服务输出的端口。旧版可能使用
+                5050。点面板右上角「重新检查」，也可双击服务目录中的 <code>check-setup.bat</code> 检查依赖。
+              </p>
+            </details>
+            <details>
+              <summary>连接正常，为什么还是搜不到？</summary>
+              <p>
+                已连接只表示能访问本地服务。请检查
+                Chrome，按抖音提示由本人完成验证。需要登录时，使用服务目录的 run-browser-login.bat
+                完成后关闭专用浏览器再试。也可直接在官方网页搜索，复制作品链接回来。
+              </p>
+            </details>
+            <details>
+              <summary>哪些内容会联网或留在电脑上？</summary>
+              <p>
+                插件向配置的服务检查连接，执行操作时发送链接或搜索词。勾选「加载封面」时，插件直接向抖音媒体主机请求图片。服务会访问抖音和媒体主机，模型首次使用可能需要下载。临时音视频默认清理，提取文字、图片、元数据与日志保存在本机。只处理有权使用的内容。
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <span>探知 · Source Scout　原 Yue Douyin Knowledge</span>
+      <div>
+        <a href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/main/docs/EN.md" lang="en">English</a
+        ><a href="https://github.com/yuegu7800/yue-douyin-knowledge/issues">反馈问题</a
+        ><a href="#top">返回顶部 ↑</a>
       </div>
     </footer>
-    <script src="./reader.js"></script>
+    <script src="scout.js"></script>
   </body>
 </html>
