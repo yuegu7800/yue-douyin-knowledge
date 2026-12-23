@@ -1,70 +1,93 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="./docs/images/yue-night.jpg"><img src="./docs/images/yue-day.jpg" width="100%" alt="月 · 抖音知识库｜把视频里的话，和旧笔记放在一起读。"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="./docs/images/scout-dark.jpg"><img src="./docs/images/scout-light.jpg" width="100%" alt="探知 Source Scout · 粘贴抖音链接，或按关键词找视频。筛选后批量提取，保存有出处的 Obsidian 笔记。"></picture>
 
-<p align="center"><strong><a href="https://community.obsidian.md/plugins/yue-douyin-knowledge">社区安装</a> · <a href="https://yuegu7800.github.io/yue-douyin-knowledge/">在线试写</a> · <a href="https://github.com/yuegu7800/yue-douyin-knowledge/releases/tag/1.1.0">下载 1.1.0</a></strong> · <a href="./docs/GUIDE.md">指南</a> · <a href="./docs/EN.md">English</a></p>
+**[安装插件](https://community.obsidian.md/plugins/yue-douyin-knowledge)**　·　**[下载配套服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/download/1.2.0/yue-douyin-knowledge-backend-1.2.0.zip)**　·　[操作演示](https://yuegu7800.github.io/yue-douyin-knowledge/#tour)　·　[使用指南](./docs/GUIDE.md)　·　[English](./docs/EN.md)
 
-**Yue Douyin Knowledge** 是一款 Obsidian 桌面插件。把抖音视频、图文和手边的字幕存成 Markdown。下次想写点什么，从一句还记得的话出发，找回另一篇相关的摘录。
+**探知 · Source Scout** 是 Obsidian 桌面插件。粘贴抖音视频或图文的分享链接，也可以按关键词搜索作品。选好后批量提取，保存带作者、出处和时间点或页码的 Markdown 笔记。
 
-## 两篇笔记，怎么写成一场戏？
+**当前支持抖音。** 在线搜索和链接提取需要[本地服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/tag/1.2.0)。原名 Yue Douyin Knowledge。[查看 1.2.0 更新](https://github.com/yuegu7800/yue-douyin-knowledge/releases/tag/1.2.0)。
 
-一篇聊写作，一篇聊倾听。两篇都提到了「沉默」。打开 **回看**，搜这个词，点 **试试对读**。两条原句、作者和出处会并排出现。
+下方截图来自 Obsidian 桌面端。摄影作品、署名和编号均为原创示例，用于说明操作。
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="./docs/images/reading.png"><img src="./docs/images/reading.gif" alt="在 Obsidian 回看里找到两篇谈沉默的摘录，写下联想，在白板展开"></picture>
+## 1　手里有链接，直接提取
 
-点 **写场戏**，试着把“沉默”从台词里删掉。你会用什么动作，让读者先猜出来？
+在抖音点 **分享 → 复制链接**。点击 Obsidian 左侧月牙或底部「探知」，进入 **收集 → 分享链接**。粘贴整段分享文案，保留「自动提取」，点 **提取入库**。
 
-> 她把钥匙放回门边，没说再见。他等了三秒，把走廊的灯拧亮了一格。
+- 视频优先识别画面字幕，字幕不足时尝试本地语音转写。也可以手动指定提取方式。
+- 图文按图片顺序识别，笔记里会标明页码。可在设置里关闭保存原图。
 
-**[接着写这三秒](https://yuegu7800.github.io/yue-douyin-knowledge/)** · [换个写法](./docs/try.md) · [对读截图](./docs/images/reading.png) · [完整白板](./docs/images/canvas.png) · [体验库 ZIP](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.1.0/yue-demo-1.1.0.zip)
+![收集页粘贴分享文案，确认识别数量，点击提取入库](./docs/images/capture.png)
 
-## 从哪里开始
+[演示链接提取 →](https://yuegu7800.github.io/yue-douyin-knowledge/#link)
 
-| 你手里有 | 怎么用 | 需要安装 |
-| --- | --- | --- |
-| 一段文字或字幕文件 | 在 **收集 → 文字摘录** 粘贴文字，或打开 SRT、VTT、TXT | [插件](https://community.obsidian.md/plugins/yue-douyin-knowledge) |
-| 以前存下的抖音笔记 | 在 **回看** 里搜原句、作者或想法。挑两篇，写成带出处的笔记或白板 | 插件 |
-| 视频或图文分享链接 | 粘贴到 **收集**，写一句为什么想留下它，点 **提取入库** | 插件与[配套服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/tag/1.1.0) |
+## 2　只有一个主题，按关键词找视频
 
-在当前库的 **设置 → 第三方插件** 里搜索并启用 **Yue Douyin Knowledge**。看不到图标时，先确认启用的是当前库，再重新加载。服务离线时，三个入口都能用。
+例如想学怎么拍逆光人像，在 **发现 → 关键词** 输入「逆光人像」，点 **查找**。
 
-![左侧点月牙，右下角点月 · 抖音，或按 Ctrl + P 搜抖音](./docs/images/entrances.png)
+1. 点 **视频** 或 **图文**，在结果中输入标题词或作者名。勾选 **只看未收集** 隐藏已入库和待处理的作品。
+2. 点 **原作** 核对内容。勾选一条或多条，可写下一句收藏理由，点 **导入所选**。想以后再处理就点 **先存待处理**。
+3. 已有一条作品想找更多相似内容，可在 **相关推荐** 粘贴作品链接。搜自己的旧笔记请用 **回看**。
 
-[在浏览器试写](https://yuegu7800.github.io/yue-douyin-knowledge/)，把答案保存为笔记或白板。要在 Obsidian 里继续写，[下载体验库](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.1.0/yue-demo-1.1.0.zip)，解压后在 Obsidian 单独打开「留三秒给对方」，从 **00 先读我** 开始。里面有六篇原创摘录、一张可改写的白板、校对练习和答案。把网页导出的文件放进这个库，两条引文就能点回原文。阅读示例无需第三方插件。
+![发现页搜索逆光人像，筛选并勾选作品。界面使用原创测试数据，非平台实时结果](./docs/images/discover.png)
 
-## 字幕和声音差一个字，听谁的？
+[试一次关键词筛选 →](https://yuegu7800.github.io/yue-douyin-knowledge/#search)　网页使用原创样例。实际搜索由本机浏览器访问抖音，平台可能要求登录、本人验证或不返回结果。使用 1.2.0 本地服务时，可以点 **在专用浏览器查找**，到抖音自行完成验证。也可以点 **在抖音网页搜索**，复制作品链接后点 **粘贴链接到收集**。
 
-视频提取选择 **字幕与语音对照**。在下面的自制短片里，画面和声音只差一个字。跳到提示的时间听原片，点选一句或手动改字，保存为带修改记录的校对稿。原笔记保留。
+## 3　一次整理多条作品
 
-![00:04.5 的画面字幕是日记，语音是笔记，点击可选择或手改](./docs/images/one-word.png)
+整批粘贴链接，点 **先存待处理** 或直接提取。按作品编号查重，每轮最多处理 10 条。可暂停后续、单条重试，或在有未处理作品时点「只重试失败项」。重启后在「收集」手动继续。重复作品不会覆盖原笔记。
 
-[先听第二句](https://yuegu7800.github.io/yue-douyin-knowledge/#sound) · [短片 MP4](https://github.com/yuegu7800/yue-douyin-knowledge/raw/1.1.0/examples/three-seconds/%E6%A0%A1%E5%AF%B9%E7%BB%83%E4%B9%A0/%E6%9C%88%E5%85%89%E5%92%8C%E6%97%A5%E5%87%BA.mp4) · [校对面板](./docs/images/review.png) · [配置提取服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend#readme)
+![待处理队列，可分别开始、重试或移除](./docs/images/batch.png)
 
-## 收集之后，东西放在哪里？
+## 4　保存后能看到什么
 
-- **作品和想法** 默认保存在库内的 `抖音知识库/`。图片、摘录、校对稿和对读结果分别归入子目录。重复作品按 `douyin_id` 识别，新想法可以另存并链接到旧笔记。
-- **链接** 可以先存到待处理。重启后手动继续，每轮最多 10 条，失败的可以单独重试。
-- **回看** 只检索带作品编号的笔记和「月」的摘录。对读依据原文里出现的词配对，提供写作提示。你写下的联想和两条引文分别保存。
+打开当前库的 `抖音知识库/`。视频笔记保存作品链接、作者、作品编号和识别文字。开启时间戳后，有时间信息的片段会逐段标出。图文笔记可展开原图。
+
+![在 Obsidian 打开提取结果，保留作者、原作链接和时间点](./docs/images/note.png)
+
+[查看成品并下载演示笔记](https://yuegu7800.github.io/yue-douyin-knowledge/#note) · [批量处理演示](https://yuegu7800.github.io/yue-douyin-knowledge/#batch)
+
+## 5　安装与第一次使用
+
+| 顺序 | 在 Windows 上操作 |
+| --- | --- |
+| ① 安装插件 | Obsidian 桌面端 → 设置 → 第三方插件 → 浏览，搜 **Source Scout**。安装后在 **当前库启用**。若目录显示旧名，可搜 Yue Douyin Knowledge。 |
+| ② 安装服务 | 准备 64 位 Python 3.11+、FFmpeg 和 Chrome。[下载服务 ZIP](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/download/1.2.0/yue-douyin-knowledge-backend-1.2.0.zip)，解压到新目录，首次运行 `setup-windows.bat`。 |
+| ③ 连接 | 双击 `run-web.bat` 并保持窗口打开。点探知右上角的连接状态，检查依赖和端口，默认地址为 `http://127.0.0.1:5051`。 |
+| ④ 保存第一篇 | 在「收集」粘贴一条你有权使用的抖音分享链接，点「提取入库」。打开新笔记，确认原作链接和正文。 |
+
+**检查环境。** 双击服务目录中的 `check-setup.bat`。如果缺少浏览器，先安装 Chrome，或者按服务指南配置 Edge。
+
+**暂时不装服务也能试。** 下载[原创字幕](https://yuegu7800.github.io/yue-douyin-knowledge/sample.srt)，在 **收集 → 文字摘录 → 打开字幕文件** 选择 SRT，再点「保存摘录」。文本、VTT 和 TXT 也可以使用。
+
+[手动安装包](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.0/yue-douyin-knowledge-1.2.0.zip) · [配套服务说明](https://github.com/yuegu7800/yue-douyin-knowledge-backend) · [完整安装与升级步骤](./docs/GUIDE.md) · [下载校验值](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.0/SHA256SUMS.txt)
+
+## 6　常用操作
+
+| 想做什么 | 在哪里操作 |
+| --- | --- |
+| 存链接，稍后提取 | 收集 → 分享链接 → 先存待处理 |
+| 找新作品 | 发现 → 关键词或相关推荐 |
+| 找旧笔记 | 回看 → 搜原句、作者或自己的想法 |
+| 检查本地服务 | 面板右上角的连接状态 → 重新检查 |
+
+## 7　进阶用法
+
+用「字幕与语音对照」提取后，可在「回看」里核对差异，并另存校对稿。也能从两篇旧笔记摘出原句，写成带双链的笔记或白板。[离线练习](./docs/try.md) · [进阶体验库 ZIP](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.0/yue-demo-1.2.0.zip)
+
+## 8　常见问题
+
+**找不到入口？** 确认已在当前库启用，再重新加载。点左侧月牙、右下角「探知」，或按 Ctrl / Cmd + P 搜「抖音」。
+
+**显示离线？** 确认服务窗口仍打开。旧设置可能使用 5050，按服务实际端口修改。升级前先备份插件目录，保留 `data.json`。不要把原目录改名。
+
+**连接正常却没结果？** 连接状态只表示本地服务可用。检查 Chrome，按平台提示本人验证或登录。推荐也可能为空。可在官方页面核对并复制链接。
 
 <details>
-<summary><strong>从 1.0.3 升级，或手动安装</strong></summary>
+<summary>网络、隐私与使用范围 · Network disclosure</summary>
 
-1. 桌面端最低版本为 Obsidian 1.4.0，已在 Windows 的 Obsidian 1.15.1 和 1.16.2 验证。先备份插件目录，保留个人 `data.json`。
-2. 在社区插件里检查更新。也可[下载插件 ZIP](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.1.0/yue-douyin-knowledge-1.1.0.zip)，将解压出的 `yue-douyin-knowledge` 文件夹放进目标库的 `.obsidian/plugins/`。已有版本只替换 `main.js`、`manifest.json` 和 `styles.css`。
-3. 重新加载库并确认已启用。旧版服务曾使用 `5050`。新版默认地址是 `http://127.0.0.1:5051`，请核对插件设置与服务实际端口。使用对照模式还需更新[配套服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/tag/1.1.0)。
-4. 需要回退时，请先备份新设置和待处理，再按[回退说明](./CHANGELOG.md)恢复。
+插件检查配置的服务地址。执行提取或查找时会发送链接、选项或关键词。勾选「加载封面」后，插件会直接向抖音媒体主机请求缩略图，默认关闭。点击粘贴时才读取剪贴板。服务会访问抖音和媒体主机，首次加载模型时可能需要下载。临时音视频默认清理，文字、元数据、图文图片、日志和可选登录资料保留在本机。待处理与设置保存在插件的 `data.json`。仅处理有权使用的内容。请留意笔记与设置的同步范围。
+
+The desktop plugin checks the configured service and sends links or search terms for requested operations. Cover previews are opt-in and contact Douyin media hosts directly. The service contacts Douyin and media hosts and may download models. No paid AI API or analytics is required. [English guide](./docs/EN.md).
 
 </details>
 
-<details>
-<summary><strong>网络、隐私与平台限制 · Network disclosure</strong></summary>
-
-插件在启动和打开面板时检查配置的服务地址。提取与发现会把链接、选项或搜索词发送到该地址。语音提示词只发往本机回环地址。本库搜索、对读和校对不需要云端模型。未提交的草稿请在退出前另存。待处理和部分想法保存在插件的 `data.json` 中，请留意同步范围。
-
-配套服务会联系抖音和媒体主机，首次使用语音模型时可能需要下载。临时音视频默认在提取后清理，元数据、文字、图文图片、日志和可选的登录资料会保留在本机。搜索或推荐可能需要本人验证，也可能没有结果。请只处理有权使用的内容。
-
-The plugin checks the configured service and sends links or search terms for actions you initiate. The service contacts Douyin and media hosts and may download models. Local pairing and writing do not send vault notes to a cloud model. No analytics or paid AI API is required. [Read the English guide](./docs/EN.md).
-
-</details>
-
----
-
-[使用指南](./docs/GUIDE.md) · [版本记录](./CHANGELOG.md) · [配套服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend) · [问题反馈](https://github.com/yuegu7800/yue-douyin-knowledge/issues) · [MIT](./LICENSE)
+[使用指南](./docs/GUIDE.md) · [版本记录与回退](./CHANGELOG.md) · [反馈](https://github.com/yuegu7800/yue-douyin-knowledge/issues) · [MIT](./LICENSE)

@@ -37,7 +37,7 @@ export function douyinUrl(value: string): string | undefined {
     if (modal) return `https://www.douyin.com/video/${modal}`;
     const direct = url.pathname.match(/^\/(?:share\/)?(video|note)\/(\d{1,30})(?:\/|$)/);
     if (direct) return `https://www.douyin.com/${direct[1]}/${direct[2]}`;
-    if (!url.pathname.replace(/\//g, "")) return;
+    if (!url.pathname.replace(/\//g, "") || /^\/(?:search|user|tag|music|hashtag|live)(?:\/|$)/i.test(url.pathname)) return;
     url.hash = "";
     return url.href;
   } catch {
@@ -55,7 +55,7 @@ export function candidateKey(item: Candidate): string {
 }
 
 export function scanLinks(raw: string): { links: string[]; repeated: number; skipped: number } {
-  const matches = raw.match(/https?:\/\/[^\s<>"'，。！？、；：【】（）《》“”‘’]+/gi) ?? [];
+  const matches = raw.replace(/[\u200b\ufeff]/g, "").match(/https?:\/\/[^\s<>"'，。！？、；：【】（）《》“”‘’]+/gi) ?? [];
   const accepted = new Map<string, string>();
   let repeated = 0;
   let skipped = 0;

@@ -28,7 +28,7 @@ export class BackendClient {
   async health(): Promise<HealthResponse> {
     const health = await this.json<HealthResponse>("/api/health", { method: "GET" }, 4500);
     if (health.service_id !== SERVICE_ID) {
-      throw new YueError("这个地址不是月的提取服务，请检查地址和端口。", {
+      throw new YueError("这个地址不是探知的提取服务，请检查地址和端口。", {
         stage: "health", code: "SERVICE_MISMATCH",
       });
     }
@@ -45,7 +45,7 @@ export class BackendClient {
     transcriptMode: TranscriptMode,
     hints = ""
   ): Promise<ExtractResult> {
-    const local = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(this.baseUrl).hostname);
+    const local = this.isLocal;
     return this.post<ExtractResult>("/api/video/extract", {
       url: input,
       model,
@@ -55,8 +55,17 @@ export class BackendClient {
     });
   }
 
-  search(query: string, limit = 20): Promise<DiscoveryResponse> {
-    return this.post<DiscoveryResponse>("/api/video/search", { query, limit });
+  get isLocal(): boolean {
+    return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(this.baseUrl).hostname);
+  }
+
+  search(query: string, limit = 20, interactive = false): Promise<DiscoveryResponse> {
+    if (!interactive) return this.post<DiscoveryResponse>("/api/video/search", { query, limit });
+    if (!this.isLocal) throw new Error("只能在本机打开查找窗口。");
+    return this.json<DiscoveryResponse>("/api/video/search", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Source-Scout-Window": "open" },
+      body: JSON.stringify({ query, limit, interactive: true }),
+    }, Math.max(this.timeoutMs, 200000));
   }
 
   related(input: string, limit = 20): Promise<DiscoveryResponse> {

@@ -232,7 +232,7 @@ export class ImportQueue {
           item.error = recoveryText(error);
           pause = error instanceof YueError && [
             "BACKEND_UNREACHABLE", "REQUEST_TIMEOUT", "SERVICE_BUSY",
-            "DOUYIN_VERIFICATION_REQUIRED", "DOUYIN_BROWSER_LOGIN_REQUIRED",
+            "DOUYIN_VERIFICATION_REQUIRED", "DOUYIN_BROWSER_LOGIN_REQUIRED", "DOUYIN_BROWSER_BUSY",
           ].includes(error.code || "");
         }
         await this.hooks.save();

@@ -24,8 +24,8 @@ export class YueSettingsTab extends PluginSettingTab {
     return [
       { heading: "入口与连接", items: [
         {
-          name: "打开月 · 抖音知识库",
-          desc: "左侧找月牙播放图标，或点击底部「月 · 抖音」。服务离线时也可摘录和回看。",
+          name: "打开探知 · Source Scout",
+          desc: "左侧找月牙播放图标，或点击底部「探知」。服务离线时也可摘录和回看。",
           action: () => this.plugin.openStudio(),
         },
         {

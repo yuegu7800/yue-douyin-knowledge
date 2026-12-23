@@ -51,6 +51,9 @@ export interface DependencyStatus {
   available?: boolean;
   enabled?: boolean;
   login_initialized?: boolean;
+  channel?: string;
+  installed?: boolean;
+  playwright?: boolean;
 }
 
 export interface HealthResponse {
@@ -58,6 +61,7 @@ export interface HealthResponse {
   service_id?: string;
   service_version?: string;
   pipeline_ready?: boolean;
+  interactive_search?: boolean;
   transcription_modes?: string[];
   checks?: {
     ffmpeg?: DependencyStatus;
@@ -73,6 +77,8 @@ export interface DiscoveryItem {
   author: string;
   content_type: ContentType;
   source_url: string;
+  cover_url?: string;
+  duration_seconds?: number;
 }
 
 export interface ContentInfo extends DiscoveryItem {

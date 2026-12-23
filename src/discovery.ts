@@ -1,8 +1,9 @@
 import { Notice } from "obsidian";
-import { BATCH_SIZE, type DiscoveryItem } from "./contracts";
+import { normalizeResults } from "./discovery-model";
+import { ResultsPane } from "./results-pane";
 import { recoveryText, YueError } from "./errors";
 import { button, hint, icon, message, switcher, type Studio } from "./ui";
-import { candidateKey, douyinUrl, idFromUrl, parseShareInputs, validId } from "./utils";
+import { idFromUrl, parseShareInputs } from "./utils";
 
 type SearchMode = "search" | "related";
 
@@ -13,6 +14,7 @@ export class DiscoveryPane {
   private submit: HTMLButtonElement;
   private results: HTMLElement;
   private request = 0;
+  private cards?: ResultsPane;
 
   constructor(private host: Studio, root: HTMLElement) {
     const top = root.createDiv({ cls: "yue-row yue-capture-top" });
@@ -27,7 +29,7 @@ export class DiscoveryPane {
       if (event.key === "Enter" && !event.isComposing) this.submit.click();
     });
     this.query.addEventListener("input", () => { this.request++; this.reset(); });
-    this.results = root.createDiv({ cls: "yue-discovery", attr: { "aria-live": "polite" } });
+    this.results = root.createDiv({ cls: "yue-discovery" });
     this.configure("search");
   }
 
@@ -36,7 +38,7 @@ export class DiscoveryPane {
     this.mode = mode;
     this.choose(mode);
     this.query.value = value;
-    this.query.placeholder = mode === "search" ? "输入想在抖音查找的主题…" : "粘贴一条视频或图文链接…";
+    this.query.placeholder = mode === "search" ? "输入关键词，例如「逆光人像」…" : "粘贴一条视频或图文链接…";
     this.reset();
     this.focus();
   }
@@ -45,129 +47,111 @@ export class DiscoveryPane {
 
   related(url: string): void { this.configure("related", url); }
 
+
+  refresh(): void { this.cards?.refresh(); }
+
   private reset(): void {
+    this.cards = undefined;
     this.results.empty();
-    this.submit.disabled = !this.query.value.trim();
+    const value = this.query.value.trim();
+    this.submit.disabled = !value;
     hint(this.results, this.mode === "search" ?
-      "查找抖音上的公开作品，选择后再提取。只搜本库请用「回看」。" :
-      "从一条作品出发找相似内容。查找由配套服务在本机浏览器中完成。");
-    if (this.query.value.trim()) this.webAccess(this.query.value.trim());
+      "在抖音查找公开作品。可以按标题、作者和类型筛选，勾选后再提取。" :
+      "从一条作品出发，在抖音找相关内容。查找需要配套服务。");
+    if (value) this.webAccess(value);
   }
 
-  private webAccess(value: string): void {
-    const url = this.mode === "search" ? `https://www.douyin.com/search/${encodeURIComponent(value)}?type=video` :
+  private async paste(): Promise<void> {
+    let links: string[] = [];
+    try { links = parseShareInputs(await navigator.clipboard.readText(), Number.MAX_SAFE_INTEGER); }
+    catch { /* Focus the shared input for manual paste below. */ }
+    if (!this.host.active()) return;
+    this.host.navigate("capture", links.join("\n"));
+    if (!links.length) new Notice("请复制抖音分享链接，再粘贴到收集框。");
+  }
+
+  private webAccess(value: string, offerWindow = false): void {
+    const keyword = this.mode === "search";
+    const url = keyword ? (Array.from(value).length <= 120 && !/^\.{1,2}$/.test(value) ?
+      "https://www.douyin.com/search/" + encodeURIComponent(value) + "?type=video" : undefined) :
       parseShareInputs(value, 1)[0];
     if (!url) return;
+    if (keyword && offerWindow) {
+      const retry = this.results.createDiv({ cls: "yue-row yue-retry" });
+      button(retry, "在专用浏览器查找", "external-link", () => this.search(true), "yue-primary");
+      hint(retry, "点击后在本机打开抖音，可在约 2 分钟内验证。登录状态保存在本机专用目录。");
+    }
     const actions = this.results.createDiv({ cls: "yue-row yue-web" });
-    button(actions, this.mode === "search" ? "在抖音网页搜索" : "在抖音打开原作", "external-link",
+    button(actions, keyword ? "在抖音网页搜索" : "在抖音打开原作", "external-link",
       () => { window.open(url, "_blank", "noopener,noreferrer"); }, "yue-link");
-    if (this.mode === "search") {
+    button(actions, "粘贴链接到收集", "clipboard-paste", () => this.paste(), "yue-link");
+    if (keyword) {
       button(actions, "用这个词搜本库", "book-open", () => this.host.searchLocal(value), "yue-link");
     } else {
       const source = this.host.plugin.library.lookup(idFromUrl(url));
       if (source) button(actions, "找本库相关原句", "book-open", () => this.host.readPair(source.path), "yue-link");
     }
-    button(actions, "回收集页粘贴链接", "clipboard-paste", () => this.host.navigate("capture"), "yue-link");
   }
 
-  private async search(): Promise<void> {
+  private async search(interactive = false): Promise<void> {
     const text = this.query.value.trim();
-    const mode = this.mode;
-    const target = mode === "related" ? parseShareInputs(text, 1)[0] : text;
+    const keyword = this.mode === "search";
+    const target = keyword ? text : parseShareInputs(text, 1)[0];
     if (!target) { new Notice("请输入关键词或有效的抖音链接。"); return; }
+    if (keyword && (Array.from(target).length > 120 || /^\.{1,2}$/.test(target))) {
+      new Notice("请填写不超过 120 字的搜索主题。"); return;
+    }
     const seq = ++this.request;
+    const current = (): boolean => seq === this.request && this.host.active();
     this.submit.disabled = true;
+    this.cards = undefined;
     this.results.empty();
-    message(this.results, "正在查找公开作品", "可以先切换到其他页面，结果会留在这里。", "search");
+    const waiting = message(this.results, interactive ? "请在专用浏览器中完成验证" : "正在查找公开作品",
+      interactive ? "页面就绪后结果会回到这里。关闭专用窗口可结束本次查找。" :
+        "可以先切换到其他页面，结果会留在这里。", interactive ? "user-check" : "search");
+    waiting.setAttr("role", "status");
+    let canOpen = false;
     try {
       const client = this.host.plugin.client();
-      await this.host.plugin.checkService(client);
-      if (seq !== this.request || !this.host.active()) return;
-      const found = mode === "search" ? await client.search(target) : await client.related(target);
-      if (seq !== this.request || !this.host.active()) return;
-      const items = new Map<string, DiscoveryItem>();
-      for (const row of found.items || []) {
-        const id = validId(row.video_id);
-        const url = douyinUrl(row.source_url);
-        if (id && url) items.set(id, { ...row, video_id: id, source_url: url });
-      }
-      this.render([...items.values()], text);
-    } catch (error) {
-      if (seq !== this.request || !this.host.active()) return;
+      const health = await this.host.plugin.checkService(client);
+      if (!current()) return;
+      const browser = health.checks?.douyin_browser;
+      canOpen = keyword && client.isLocal && health.interactive_search === true &&
+        browser?.available !== false && browser?.enabled !== false;
+      if (interactive && !canOpen) throw new Error("请使用本机 1.2.0 或更新版服务，检查搜索浏览器是否就绪。");
+      const found = keyword ? await client.search(target, 20, interactive) : await client.related(target);
+      if (!current()) return;
       this.results.empty();
-      const needsVerification = error instanceof YueError && error.code === "DOUYIN_VERIFICATION_REQUIRED";
-      message(this.results, needsVerification ? "抖音需要本人验证" : "本次查找未完成",
-        recoveryText(error), needsVerification ? "user-check" : "alert-circle");
-      this.webAccess(text);
-    } finally {
-      if (seq === this.request) this.submit.disabled = false;
-    }
-  }
-
-  private render(items: DiscoveryItem[], value: string): void {
-    this.results.empty();
-    if (!items.length) {
+      const items = normalizeResults(found.items);
+      if (items.length) {
+        this.cards = new ResultsPane(this.host, this.results, items);
+        return;
+      }
       message(this.results, "没有收到可导入的作品",
-        "可能是没有匹配项，或页面暂时未返回结果。可以在抖音上打开作品，把分享链接带回「收集」。", "search");
-      this.webAccess(value);
-      return;
-    }
-    const plugin = this.host.plugin;
-    const selected = new Map<string, DiscoveryItem>();
-    const options: HTMLInputElement[] = [];
-    const controls = this.results.createDiv({ cls: "yue-row yue-section-heading" });
-    hint(controls, `${items.length} 条作品`).addClass("yue-fill");
-    const selectAll = button(controls, "选前 10 条新作品", "", () => {
-      const checked = selected.size > 0;
-      for (const option of options) {
-        if (option.checked === checked && (checked || selected.size < BATCH_SIZE)) option.click();
+        keyword ? "换个关键词，或在抖音网页找到作品，复制分享链接后点「粘贴链接到收集」。" :
+          "这条作品暂时没有返回相关推荐。换一条链接或试试关键词搜索。", "search")
+        .setAttr("role", "status");
+      this.webAccess(text, canOpen);
+    } catch (error) {
+      if (!current()) return;
+      this.results.empty();
+      const code = error instanceof YueError ? error.code : "";
+      const verification = code === "DOUYIN_VERIFICATION_REQUIRED" || code === "DOUYIN_BROWSER_LOGIN_REQUIRED";
+      const detail = recoveryText(error);
+      const headline = verification ? "抖音需要本人验证" : "本次查找未完成";
+      const advice = verification ? (canOpen ? "打开专用浏览器完成验证，或在抖音网页复制分享链接后收集。" :
+        "可在抖音网页找到作品后复制分享链接。使用旧版服务时，请先运行 run-browser-login.bat 完成登录。") :
+        detail.split("\n")[0] || "请稍后重试。";
+      message(this.results, headline, advice, verification ? "user-check" : "alert-circle").setAttr("role", "alert");
+      this.webAccess(text, canOpen && (verification || code === "DOUYIN_DISCOVERY_TIMEOUT"));
+      if (!verification) button(this.results, "检查服务连接", "plug", () => this.host.navigate("service"), "yue-link");
+      if (detail !== advice) {
+        const diagnostic = this.results.createEl("details");
+        diagnostic.createEl("summary", { text: "诊断信息" });
+        diagnostic.createDiv({ cls: "yue-diagnostic", text: detail });
       }
-      update();
-    }, "yue-link");
-    const more = this.results.createDiv({ cls: "yue-list yue-discovery-list" });
-    const queue = plugin.queue;
-    for (const item of items) {
-      const file = plugin.library.lookup(item.video_id);
-      const queued = queue.items.some((row) => candidateKey(row) === item.video_id);
-      const row = more.createDiv({ cls: "yue-row yue-item" });
-      const label = row.createEl("label", { cls: "yue-fill yue-row" });
-      const checkbox = label.createEl("input", { type: "checkbox" });
-      const copy = label.createDiv({ cls: "yue-fill" });
-      copy.createDiv({ text: item.title || item.video_id, cls: "yue-ellipsis" });
-      hint(copy, `${item.author || "未知作者"} · ${item.content_type === "image" ? "图文" : "视频"}`);
-      if (file || queued) {
-        checkbox.disabled = true;
-        if (file) button(row, "已入库 · 打开", "", () => this.host.openNote(file.path), "yue-link");
-        else hint(row, "已在队列");
-      } else {
-        options.push(checkbox);
-        checkbox.addEventListener("change", () => {
-          if (checkbox.checked && selected.size === BATCH_SIZE) {
-            checkbox.checked = false;
-            new Notice("每批最多选择 10 条。");
-          } else if (checkbox.checked) selected.set(item.video_id, item);
-          else selected.delete(item.video_id);
-          update();
-        });
-      }
+    } finally {
+      if (current()) this.submit.disabled = false;
     }
-    const action = button(controls, "导入所选", "", async () => {
-      action.disabled = true;
-      try {
-        const result = await queue.add([...selected.values()].map((item) => ({
-          knownId: item.video_id, title: item.title, input: item.source_url, mode: plugin.settings.transcriptMode,
-        })));
-        this.render(items, value);
-        this.host.navigate("capture");
-        if (!queue.progress && result.selected.length) await queue.run(result.selected, plugin.settings, plugin.client());
-      } finally { update(); }
-    }, "yue-primary");
-    const update = (): void => {
-      action.setText(`导入所选 · ${selected.size}`);
-      action.disabled = !selected.size;
-      selectAll.setText(selected.size ? "取消选择" : `选择前 ${Math.min(options.length, BATCH_SIZE)} 条新作品`);
-      selectAll.hidden = !options.length;
-    };
-    update();
   }
 }

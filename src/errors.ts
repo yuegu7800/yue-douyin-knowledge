@@ -57,7 +57,7 @@ export function recoveryText(error: unknown): string {
   if (!(error instanceof YueError)) return detail.slice(0, 600);
   const hint = error.code?.includes("LOGIN") ? "请运行配套服务的 run-browser-login.bat，在抖音页面完成登录后再试。" :
     error.code === "REQUEST_TIMEOUT" ? "服务可能仍在处理，稍后可重试。" :
-    error.code === "BACKEND_UNREACHABLE" ? "请打开「月·抖音知识库」启动器，再点重新检查。" :
+    error.code === "BACKEND_UNREACHABLE" ? "请在配套服务目录运行 run-web.bat，再点「重新检查」。" :
     error.code === "OCR_NO_TEXT" ? "可以改用语音转写。" : "";
   const lines = detail.split("\n");
   const headline = lines.shift() || "提取未完成";

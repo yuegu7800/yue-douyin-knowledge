@@ -40,7 +40,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
       this.settings = readSettings(this.saved);
     } catch {
       this.storing = false;
-      new Notice("月 · 无法读取设置。仍可回看旧笔记，请用启动器修复设置。", 8000);
+      new Notice("探知 · 无法读取设置。仍可回看旧笔记，请用启动器修复设置。", 8000);
     }
     this.library = new Library(this.app);
     this.queue = new ImportQueue(this.app, this.library, readQueue(this.saved.inbox), {
@@ -58,14 +58,14 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
 
     addIcon(ICON, CRESCENT);
     this.register(() => removeIcon(ICON));
-    const ribbon = this.addRibbonIcon(ICON, "月 · 抖音知识库", () => this.openStudio());
+    const ribbon = this.addRibbonIcon(ICON, "探知 · Source Scout", () => this.openStudio());
     ribbon.addClass("yue-ribbon");
     this.addCommand({
-      id: "import-douyin-knowledge", name: "导入抖音知识 · 打开月",
+      id: "import-douyin-knowledge", name: "探知 · 收集抖音链接",
       callback: () => this.openStudio(),
     });
     this.addCommand({
-      id: "discover-douyin-knowledge", name: "搜索或发现抖音知识",
+      id: "discover-douyin-knowledge", name: "探知 · 按关键词搜索抖音作品",
       callback: () => this.openStudio("discover"),
     });
     this.addCommand({
@@ -105,7 +105,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
     });
     this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, ctx) => {
       const links = parseShareInputs(editor.getSelection(), Number.MAX_SAFE_INTEGER);
-      if (links.length) menu.addItem((item) => item.setIcon(ICON).setTitle("收集到月 · 抖音知识库")
+      if (links.length) menu.addItem((item) => item.setIcon(ICON).setTitle("用探知收集抖音链接")
         .onClick(() => this.openStudio("capture", links.join("\n"))));
       const file = ctx.file;
       if (canRead(file)) {
@@ -122,7 +122,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
     const container = this.addStatusBarItem();
     container.addClass("yue-status");
     const button = container.createEl("button", {
-      attr: { "aria-label": "打开月 · 抖音知识库", title: "月 · 抖音知识库" },
+      attr: { "aria-label": "打开探知 · Source Scout", title: "探知 · Source Scout" },
     });
     setIcon(button.createSpan(), ICON);
     this.status = button.createSpan();
@@ -168,7 +168,13 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
   get serviceLabel(): string {
     if (this.checking) return "检查中";
     if (!this.health) return this.serviceError ? "服务离线" : "待检查";
-    return this.health.pipeline_ready === false ? "部分可用" : "已连接";
+    return this.partial ? "部分可用" : "已连接";
+  }
+
+  get partial(): boolean {
+    const checks = this.health?.checks;
+    return this.health?.pipeline_ready === false || checks?.rapidocr?.available === false ||
+      checks?.douyin_browser?.available === false || checks?.douyin_browser?.enabled === false;
   }
 
   private changed(): void {
@@ -177,7 +183,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
     const total = this.queue.items.length;
     const suffix = running ? `${running.index}/${running.total} ${running.stage}` :
       total ? `${total} 条待处理` : this.queue.held.length ? `${this.queue.held.length} 条新想法` : this.serviceLabel;
-    this.status?.setText(`月 · 抖音　${suffix}`);
+    this.status?.setText(`探知 · ${suffix}`);
     this.studio?.updateStatus();
   }
 

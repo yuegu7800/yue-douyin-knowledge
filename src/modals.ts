@@ -15,6 +15,7 @@ const SECTIONS: [Section, string, string][] = [
 
 export class StudioModal extends Modal implements Studio {
   private visible = false;
+  private importing = false;
   private status!: HTMLButtonElement;
   private tabs = new Map<Section, HTMLButtonElement>();
   private pages = new Map<Section, HTMLElement>();
@@ -30,11 +31,11 @@ export class StudioModal extends Modal implements Studio {
 
   override onOpen(): void {
     this.modalEl.addClass("yue-studio");
-    this.modalEl.setAttr("aria-label", "月 · 抖音知识库");
+    this.modalEl.setAttr("aria-label", "探知 · Source Scout");
     this.contentEl.addClass("yue-body");
     this.titleEl.addClass("yue-brand");
     icon(this.titleEl, ICON);
-    this.titleEl.createSpan({ text: "月 · 抖音知识库" });
+    this.titleEl.createSpan({ text: "探知 · Source Scout" });
     const nav = this.contentEl.createEl("nav", { cls: "yue-row yue-nav", attr: { "aria-label": "抖音知识库" } });
     for (const [key, label, symbol] of SECTIONS) {
       this.tabs.set(key, button(nav, label, symbol, () => this.navigate(key), "yue-tab"));
@@ -72,9 +73,10 @@ export class StudioModal extends Modal implements Studio {
     this.status.setAttr("aria-pressed", String(section === "service"));
     this.contentEl.scrollTop = 0;
     if (section === "capture") {
-      if (text) this.capture.prefill(text);
+      if (text !== undefined) this.capture.prefill(text);
       this.capture.focus();
     } else if (section === "discover") {
+      this.discover.refresh();
       this.discover.focus();
     } else if (section === "library") {
       void this.library.load().then(() => { if (this.section === "library") this.library.focus(); }).catch(warn);
@@ -118,7 +120,7 @@ export class StudioModal extends Modal implements Studio {
     if (!this.visible) return;
     const plugin = this.plugin;
     const running = plugin.queue.progress;
-    this.status.setAttr("data-state", plugin.checking ? "checking" : plugin.health?.pipeline_ready === false ? "partial" :
+    this.status.setAttr("data-state", plugin.checking ? "checking" : plugin.partial ? "partial" :
       plugin.health ? "ready" : "offline");
     this.status.setText(running ? `${running.index} / ${running.total} · ${running.stage}` : plugin.serviceLabel);
     const tab = this.tabs.get("capture");
@@ -130,6 +132,8 @@ export class StudioModal extends Modal implements Studio {
       this.capture.update();
       if (!running) this.library.invalidate();
     }
+    if (this.section === "discover" && this.importing !== !!running) this.discover.refresh();
+    this.importing = !!running;
     if (this.section === "service") this.service();
   }
 
@@ -158,9 +162,17 @@ export class StudioModal extends Modal implements Studio {
         item.createSpan({ cls: "yue-fill", text: name });
         item.createSpan({ cls: "yue-hint", text: value == null ? "未报告" : value ? "已就绪" : "未就绪" });
       }
-      hint(root, "依赖检查不代表抖音已登录。首次使用语音模型可能需要下载。");
+      const browser = checks?.douyin_browser;
+      const fixes: string[] = [];
+      if (browser?.enabled === false) fixes.push("当前服务已关闭浏览器搜索，可到抖音网页复制链接。");
+      else if (browser?.installed === false) fixes.push("未找到搜索浏览器，请安装 Chrome 或配置 Edge。");
+      if (checks?.ffmpeg?.available === false) fixes.push("语音功能需要 FFmpeg，安装后重新打开服务窗口。");
+      if (browser?.playwright === false || checks?.rapidocr?.available === false ||
+        checks?.faster_whisper?.available === false) fixes.push("依赖不完整，请在服务目录运行 setup-windows.bat。");
+      for (const text of fixes) root.createEl("p", { text });
+      hint(root, "Windows 可双击 check-setup.bat 自检。依赖就绪不代表已登录抖音。首次使用语音模型可能需要下载。");
     } else {
-      root.createEl("p", { text: "在 Windows 打开「月·抖音知识库」启动器，选中当前库。也可以在配套服务目录运行 run-web.bat，然后点「重新检查」。" });
+      root.createEl("p", { text: "在 Windows 的配套服务目录双击 run-web.bat，保持窗口打开。也可以从启动器选择「开始收集」。然后点「重新检查」。" });
       root.createEl("p", { text: "如果刚安装或切换了版本，请重新加载这个库。服务地址可以在插件设置中修改，默认端口为 5051。" });
       if (p.serviceError) {
         const detail = root.createEl("details");
@@ -171,6 +183,9 @@ export class StudioModal extends Modal implements Studio {
     const footer = root.createDiv({ cls: "yue-row yue-web" });
     button(footer, "配套服务与安装说明", "external-link", () => {
       window.open("https://github.com/yuegu7800/yue-douyin-knowledge-backend", "_blank", "noopener,noreferrer");
+    }, "yue-link");
+    button(footer, "安装与查找教程", "arrow-up-right", () => {
+      window.open("https://yuegu7800.github.io/yue-douyin-knowledge/#install", "_blank", "noopener,noreferrer");
     }, "yue-link");
     button(footer, "回看本库笔记", "book-open", () => this.navigate("library"), "yue-link");
   }

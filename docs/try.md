@@ -1,8 +1,8 @@
 # 留三秒给对方
 
-[月 · 抖音知识库](../README.md)　/　对读练习　/　约一分钟
+[探知 · Source Scout](../README.md)　/　对读练习　/　约一分钟
 
-可以直接在这里读两条摘录，也可以**[打开互动版](https://yuegu7800.github.io/yue-douyin-knowledge/)**，换一组原句、写下自己的回答，再导出 Markdown 或 Obsidian 白板。互动版只在页面中暂存文字，关闭前请先保存。
+以下是可选的本地对读练习。要搜抖音作品或粘贴分享链接，请先看[使用指南](GUIDE.md)。
 
 > 人物说完最后一句话，给他留三秒钟的**沉默**。
 >
@@ -14,7 +14,7 @@
 
 ## 这三秒，你想拿来做什么？
 
-下面是「月」里的三个写作提示。选一个，先想一句自己的回答，再点开。
+下面是「探知」里的三个写作提示。选一个，先想一句自己的回答，再点开。
 
 <details>
 <summary><strong>写场戏</strong>　把“沉默”从台词里删掉，谁的动作会让读者先猜出来？</summary>
@@ -47,15 +47,15 @@
 
 ![白板中有两条来源、两句原文、一条提示和一格可以改写的回答](images/canvas.png)
 
-1. [下载体验库](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.1.0/yue-demo-1.1.0.zip)，解压后在 Obsidian 中单独打开 **留三秒给对方** 文件夹。
+1. [下载体验库](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.0/yue-demo-1.2.0.zip)，解压后在 Obsidian 中单独打开 **留三秒给对方** 文件夹。
 2. 打开 **对读 · 沉默.canvas**，双击中间下方的「我的联想」，把上面的回答换成你的。需要启用自带的白板核心插件。
-3. 如果装了「月」，打开 **回看**，搜「沉默」。在《水面下的故事》旁点 **选作对读**，再在《给对话留白》旁点 **和它对读**。切换三个写作提示，点 **生成对读笔记**。
+3. 如果装了「探知」，打开 **回看**，搜「沉默」。在《水面下的故事》旁点 **选作对读**，再在《给对话留白》旁点 **和它对读**。切换三个写作提示，点 **生成对读笔记**。
 
 [阅读这次对读的 Markdown 原稿](../examples/three-seconds/对读%20·%20沉默.md)　·　[回到插件主页](../README.md)
 
 ## 再试试你的耳朵
 
-[下载自制短片（12.6 秒）](https://github.com/yuegu7800/yue-douyin-knowledge/raw/1.1.0/examples/three-seconds/%E6%A0%A1%E5%AF%B9%E7%BB%83%E4%B9%A0/%E6%9C%88%E5%85%89%E5%92%8C%E6%97%A5%E5%87%BA.mp4)，听听第二句和字幕差了哪个字。短片与字幕也在体验库的「校对练习」目录里。
+[下载自制短片（12.6 秒）](https://github.com/yuegu7800/yue-douyin-knowledge/raw/1.2.0/examples/three-seconds/%E6%A0%A1%E5%AF%B9%E7%BB%83%E4%B9%A0/%E6%9C%88%E5%85%89%E5%92%8C%E6%97%A5%E5%87%BA.mp4)，听听第二句和字幕差了哪个字。短片与字幕也在体验库的「校对练习」目录里。
 
 <details>
 <summary>展开查看两个识别结果</summary>

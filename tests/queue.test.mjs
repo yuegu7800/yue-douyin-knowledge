@@ -217,3 +217,18 @@ test("a valid-looking 200 error still surfaces API diagnostics, and wrong servic
   await assert.rejects(client.health(), { code: "NOT_READY" });
   assert.equal((await client.health()).service_id, SERVICE_ID);
 });
+
+
+test("browser verification and busy states stop the batch and leave unattempted works ready", async () => {
+  for (const code of ["DOUYIN_BROWSER_BUSY", "DOUYIN_VERIFICATION_REQUIRED", "DOUYIN_BROWSER_LOGIN_REQUIRED"]) {
+    const { queue, client, run } = scenario();
+    await queue.add(inputs(21, 22));
+    let attempts = 0;
+    client.extract = async () => { attempts++; throw new YueError("稍后重试", { code }); };
+    await run();
+    assert.equal(attempts, 1);
+    assert.equal(queue.items.length, 2);
+    assert.ok(queue.items[0].error.includes(code));
+    assert.equal(queue.items[1].error, undefined);
+  }
+});

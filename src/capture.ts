@@ -86,7 +86,6 @@ export class CapturePane {
     this.manual.value = scratch.manual;
     this.heading.value = scratch.heading;
     this.toggle(!scratch.share && (scratch.manual || scratch.heading) ? "text" : "share", false);
-    this.update();
   }
 
   private current(): HTMLTextAreaElement { return this.mode === "share" ? this.share : this.manual; }
@@ -112,6 +111,7 @@ export class CapturePane {
     for (const element of [this.heading, this.manual, this.chooseFile]) element.hidden = !manual;
     this.submit.setText(manual ? "保存摘录" : "提取入库");
     this.changed();
+    this.update();
     if (focus) this.current().focus();
   }
 
@@ -246,12 +246,13 @@ export class CapturePane {
       }
     }
     if (!items.length && !receipts.length && !progress) {
+      if (this.mode === "text") return;
       if (queue.held.length) return;
       const banner = parent.createDiv({ cls: "yue-invite" });
       art(banner);
-      banner.createEl("strong", { text: "让两篇笔记碰个面" });
-      banner.createDiv({ text: "从本库挑出两段原文，找一个共同词，写下新的想法。" });
-      button(banner, "试试对读", "arrow-up-right", () => this.host.readPair(), "yue-link");
+      banner.createEl("strong", { text: "按关键词找视频和图文" });
+      banner.createDiv({ text: "输入想了解的主题，先看标题和作者，选好再提取。" });
+      button(banner, "去发现", "compass", () => this.host.navigate("discover"), "yue-link");
       return;
     }
     const title = parent.createDiv({ cls: "yue-row yue-section-heading" });
@@ -266,6 +267,13 @@ export class CapturePane {
       const count = Math.min(BATCH_SIZE, (batch.length || items.length));
       button(title, `${batch.length ? "开始提取" : "重试"} ${count} 条`, "play",
         () => this.run(batch.length ? batch : items), "yue-link");
+    }
+    if (!progress && items.length) {
+      const failures = items.filter((item) => item.error);
+      if (failures.length && failures.length < items.length) {
+        button(title, "只重试失败项 · " + Math.min(BATCH_SIZE, failures.length), "refresh-cw",
+          () => this.run(failures), "yue-link");
+      }
     }
     const list = parent.createDiv({ cls: "yue-list" });
     for (const item of items.slice(0, this.expanded ? items.length : 6)) {

@@ -1,7 +1,7 @@
 {
   "name": "yue-douyin-knowledge",
-  "version": "1.1.0",
-  "description": "Independent Obsidian plugin for importing Douyin knowledge",
+  "version": "1.2.0",
+  "description": "Source Scout for Obsidian - find, filter and collect sources as Markdown notes",
   "main": "main.js",
   "scripts": {
     "build": "node scripts/build.mjs",
