@@ -30,7 +30,7 @@ export class YueError extends Error {
 export function apiFailureToError(payload: unknown, status: number): YueError {
   const failure: ApiFailure =
     payload !== null && typeof payload === "object" ? payload : {};
-  return new YueError(failure.error || `本地服务返回 ${status}`, {
+  return new YueError(typeof failure.error === "string" && failure.error || `本地服务返回异常结果（HTTP ${status}）`, {
     code: failure.error_code,
     stage: failure.stage,
     requestId: failure.request_id,
@@ -50,4 +50,16 @@ export function describeError(error: unknown): string {
   if (error.requestId) lines.push(`请求编号：${error.requestId}`);
   if (error.retryable) lines.push("此错误可以稍后重试。");
   return lines.join("\n");
+}
+
+export function recoveryText(error: unknown): string {
+  const detail = describeError(error).replace(/https?:\/\/[^\s；]+/gi, "（链接已省略）");
+  if (!(error instanceof YueError)) return detail.slice(0, 600);
+  const hint = error.code?.includes("LOGIN") ? "请运行配套服务的 run-browser-login.bat，在抖音页面完成登录后再试。" :
+    error.code === "REQUEST_TIMEOUT" ? "服务可能仍在处理，稍后可重试。" :
+    error.code === "BACKEND_UNREACHABLE" ? "请打开「月·抖音知识库」启动器，再点重新检查。" :
+    error.code === "OCR_NO_TEXT" ? "可以改用语音转写。" : "";
+  const lines = detail.split("\n");
+  const headline = lines.shift() || "提取未完成";
+  return [headline.slice(0, 210), hint, ...lines.slice(-4)].filter(Boolean).join("\n").slice(0, 600);
 }

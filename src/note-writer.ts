@@ -1,127 +1,74 @@
-import {
-  normalizePath,
-  TFile,
-  type App,
-  type TAbstractFile,
-} from "obsidian";
+import { normalizePath, TFile, type App } from "obsidian";
 import type { ExtractResult, YueSettings } from "./contracts";
 import type { BackendClient } from "./backend";
-import {
-  fileExtensionFromUrl,
-  safePathSegment,
-  yamlString,
-} from "./utils";
+import { fileExtensionFromUrl, noteFilename, safeFolder, safePathSegment, validId } from "./utils";
+import { clippingBody, noteBody } from "./markdown";
 
 async function ensureFolder(app: App, folder: string): Promise<void> {
-  const normalized = normalizePath(folder.trim());
-  if (!normalized || normalized === "/") return;
-  const segments = normalized.split("/").filter(Boolean);
   let current = "";
-  for (const segment of segments) {
+  for (const segment of safeFolder(folder).split("/")) {
     current = current ? `${current}/${segment}` : segment;
-    const existing: TAbstractFile | null = app.vault.getAbstractFileByPath(current);
+    const existing = app.vault.getAbstractFileByPath(current);
+    if (existing instanceof TFile) throw new Error(`同名文件挡住了目录 · ${current}`);
     if (!existing) await app.vault.createFolder(current);
   }
 }
 
-async function saveBinary(
-  app: App,
-  path: string,
-  data: ArrayBuffer
-): Promise<void> {
-  const normalized = normalizePath(path);
-  const existing = app.vault.getAbstractFileByPath(normalized);
-  if (existing instanceof TFile) {
-    await app.vault.modifyBinary(existing, data);
-    return;
+function availablePath(app: App, folder: string, filename: string): string {
+  const path = normalizePath(`${safeFolder(folder)}/${filename}`);
+  if (!app.vault.getAbstractFileByPath(path)) return path;
+  const point = path.lastIndexOf(".");
+  for (let i = 2; i <= 1000; i++) {
+    const proposed = `${path.slice(0, point)} (${i})${path.slice(point)}`;
+    if (!app.vault.getAbstractFileByPath(proposed)) return proposed;
   }
-  await app.vault.createBinary(normalized, data);
+  throw new Error("同名文件太多，请更换标题。");
 }
 
-async function saveImages(
-  app: App,
-  settings: YueSettings,
-  client: BackendClient,
-  result: ExtractResult
-): Promise<string[]> {
-  if (!settings.saveImages || result.content_type !== "image") return [];
-  const imageUrls = result.images ?? [];
-  if (imageUrls.length === 0) return [];
-
-  const folder = normalizePath(
-    `${settings.attachmentFolder}/${safePathSegment(result.video_id, "item")}`
-  );
+async function saveImages(app: App, settings: YueSettings, client: BackendClient, result: ExtractResult): Promise<string[]> {
+  if (!settings.saveImages || result.content_type !== "image" || !result.images?.length) return [];
+  const folder = safeFolder(`${settings.attachmentFolder}/${result.video_id}`);
+  const images: { name: string; bytes: ArrayBuffer }[] = [];
+  let size = 0;
+  for (const url of result.images) {
+    const bytes = await client.download(url);
+    size += bytes.byteLength;
+    if (size > 96 * 1024 * 1024) throw new Error("这组原图超过 96 MB。可关闭「保存图文图片」后重试。");
+    const ext = fileExtensionFromUrl(client.mediaUrl(url));
+    images.push({ name: `image-${String(images.length + 1).padStart(2, "0")}.${ext}`, bytes });
+  }
+  // Finish downloading the whole set before adding any files to the vault.
   await ensureFolder(app, folder);
   const paths: string[] = [];
-  for (let index = 0; index < imageUrls.length; index++) {
-    const imageUrl = imageUrls[index];
-    if (!imageUrl) continue;
-    const extension = fileExtensionFromUrl(client.mediaUrl(imageUrl));
-    const filename = `image-${String(index + 1).padStart(2, "0")}.${extension}`;
-    const path = normalizePath(`${folder}/${filename}`);
-    const bytes = await client.download(imageUrl);
-    await saveBinary(app, path, bytes);
-    paths.push(path);
+  for (const image of images) {
+    const path = availablePath(app, folder, image.name);
+    paths.push((await app.vault.createBinary(path, image.bytes)).path);
   }
   return paths;
 }
 
-function noteBody(
-  result: ExtractResult,
-  sourceUrl: string,
-  imagePaths: string[]
-): string {
-  const importedAt = new Date().toISOString();
-  const author = result.author?.trim() || "未知作者";
-  const transcript = result.text?.trim() || "（未提取到文字）";
-  const transcriptSource = result.transcript_source || "unknown";
-  const lines = [
-    "---",
-    `douyin_id: ${yamlString(result.video_id)}`,
-    `source_url: ${yamlString(sourceUrl)}`,
-    `author: ${yamlString(author)}`,
-    `content_type: ${yamlString(result.content_type)}`,
-    `transcript_source: ${yamlString(transcriptSource)}`,
-    `imported_at: ${yamlString(importedAt)}`,
-    "tags:",
-    "  - douyin",
-    "  - knowledge",
-    "---",
-    "",
-    `# ${result.title?.trim() || `抖音内容 ${result.video_id}`}`,
-    "",
-    "> [!info] 来源信息",
-    `> - 作者：${author}`,
-    `> - 作品 ID：${result.video_id}`,
-    `> - [打开原内容](${sourceUrl})`,
-    `> - 文字来源：${transcriptSource}`,
-    "",
-  ];
-
-  if (imagePaths.length > 0) {
-    lines.push("## 图片", "");
-    for (const path of imagePaths) lines.push(`![[${path}]]`);
-    lines.push("");
+export async function writeKnowledgeNote(app: App, settings: YueSettings, client: BackendClient,
+  result: ExtractResult, sourceUrl: string, thought = ""): Promise<TFile> {
+  const id = validId(result.video_id);
+  if (!id || typeof result.text !== "string" || (!result.text.trim() && !result.images?.length)) {
+    throw new Error("没有可保存的作品编号或内容，请换一种提取方式。");
   }
-
-  lines.push("## 文案", "", transcript, "");
-  return lines.join("\n");
+  const folder = safeFolder(settings.noteFolder);
+  await ensureFolder(app, folder);
+  const path = availablePath(app, folder, noteFilename(result.title || "", id));
+  const images = await saveImages(app, settings, client, result);
+  return app.vault.create(path, noteBody(result, sourceUrl, images, thought, settings.timestamps));
 }
 
-export async function writeKnowledgeNote(
-  app: App,
-  settings: YueSettings,
-  client: BackendClient,
-  result: ExtractResult,
-  sourceUrl: string
-): Promise<TFile> {
-  await ensureFolder(app, settings.noteFolder);
-  const imagePaths = await saveImages(app, settings, client, result);
-  const title = safePathSegment(result.title, `douyin-${result.video_id}`);
-  const filename = safePathSegment(`${title}-${result.video_id}`, result.video_id);
-  const path = normalizePath(`${settings.noteFolder}/${filename}.md`);
-  const existing = app.vault.getAbstractFileByPath(path);
-  if (existing instanceof TFile) return existing;
-  return app.vault.create(path, noteBody(result, sourceUrl, imagePaths));
+export async function createDocument(app: App, folder: string, title: string,
+  body: (path: string) => string, extension: "md" | "canvas" = "md"): Promise<TFile> {
+  await ensureFolder(app, folder);
+  const path = availablePath(app, folder, safePathSegment(title, "摘录") + "." + extension);
+  return app.vault.create(path, body(path));
 }
 
+export function writeClipping(app: App, settings: YueSettings, title: string, text: string): Promise<TFile> {
+  const heading = title.trim() || "文字摘录 " + new Date().toISOString().slice(0, 10);
+  return createDocument(app, `${settings.noteFolder}/摘录`, heading,
+    () => clippingBody(heading, text, settings.timestamps, new Date().toISOString()));
+}

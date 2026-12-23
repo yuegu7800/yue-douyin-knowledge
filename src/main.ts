@@ -1,175 +1,203 @@
-import { Notice, Plugin, TFile } from "obsidian";
+import { addIcon, Notice, Plugin, removeIcon, setIcon, TFile } from "obsidian";
 import { BackendClient } from "./backend";
-import {
-  DEFAULT_SETTINGS,
-  type BatchSummary,
-  type YueSettings,
-} from "./contracts";
-import { describeError } from "./errors";
-import { DiscoveryModal, ImportModal } from "./modals";
-import { writeKnowledgeNote } from "./note-writer";
+import { DEFAULT_SETTINGS, ICON, type HealthResponse, type Section, type YueSettings } from "./contracts";
+import { recoveryText } from "./errors";
+import { Library } from "./library";
+import { StudioModal } from "./modals";
+import { ImportQueue } from "./queue";
+import type { ReviewDraft } from "./proofread";
+import { entryFromMetadata } from "./reading";
 import { YueSettingsTab } from "./settings-tab";
+import { parseShareInputs, readQueue, readSettings } from "./utils";
 
-interface ImportCandidate {
-  input: string;
-  knownId?: string;
-}
+const CRESCENT = '<path d="M46 8A42 42 0 1 0 91 64C61 76 30 45 46 8Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="7.4"/><path d="M61 13L91 32L61 51Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>';
 
 export default class YueDouyinKnowledgePlugin extends Plugin {
   override settings: YueSettings = { ...DEFAULT_SETTINGS };
-  private statusBarEl: HTMLElement | null = null;
+  queue!: ImportQueue;
+  library!: Library;
+  readonly reviews = new Map<string, ReviewDraft>();
+  readonly ideas = new Map<string, string>();
+  readonly scratch = { share: "", thought: "", manual: "", heading: "" };
+  health?: HealthResponse;
+  serviceError = "";
+  checking = false;
+  private saved: Record<string, unknown> = {};
+  private writeChain: Promise<void> = Promise.resolve();
+  private status?: HTMLElement;
+  private studio?: StudioModal;
+  private healthRun = 0;
+  private disposed = false;
+  private storing = true;
 
   override async onload(): Promise<void> {
-    await this.loadSettings();
+    this.disposed = false;
+    this.storing = true;
+    try {
+      const value: unknown = await this.loadData();
+      if (value != null && (typeof value !== "object" || Array.isArray(value))) throw new Error("设置格式不正确");
+      this.saved = (value as Record<string, unknown> | null) ?? {};
+      this.settings = readSettings(this.saved);
+    } catch {
+      this.storing = false;
+      new Notice("月 · 无法读取设置。仍可回看旧笔记，请用启动器修复设置。", 8000);
+    }
+    this.library = new Library(this.app);
+    this.queue = new ImportQueue(this.app, this.library, readQueue(this.saved.inbox), {
+      save: () => this.saveSettings(),
+      changed: () => this.changed(),
+      check: (client) => this.checkService(client),
+      report: (message) => { new Notice(message, 5000); },
+    }, this.saved.heldThoughts);
+    this.registerEvent(this.app.metadataCache.on("changed", (file) => this.library.invalidate(file)));
+    this.registerEvent(this.app.metadataCache.on("resolved", () => this.library.invalidate()));
+    this.registerEvent(this.app.vault.on("delete", (file) => {
+      if (file instanceof TFile) this.library.invalidate(file);
+    }));
+    this.registerEvent(this.app.vault.on("rename", () => this.library.invalidate()));
+
+    addIcon(ICON, CRESCENT);
+    this.register(() => removeIcon(ICON));
+    const ribbon = this.addRibbonIcon(ICON, "月 · 抖音知识库", () => this.openStudio());
+    ribbon.addClass("yue-ribbon");
+    this.addCommand({
+      id: "import-douyin-knowledge", name: "导入抖音知识 · 打开月",
+      callback: () => this.openStudio(),
+    });
+    this.addCommand({
+      id: "discover-douyin-knowledge", name: "搜索或发现抖音知识",
+      callback: () => this.openStudio("discover"),
+    });
+    this.addCommand({
+      id: "read-library", name: "回看与对读抖音笔记",
+      callback: () => this.openStudio("library"),
+    });
+    this.addCommand({
+      id: "check-local-service", name: "检查本地服务连接",
+      callback: () => this.openStudio("service"),
+    });
+    this.addCommand({
+      id: "collect-selection", name: "收集选中的抖音链接",
+      editorCheckCallback: (checking, editor) => {
+        const text = editor.getSelection();
+        const links = parseShareInputs(text, Number.MAX_SAFE_INTEGER);
+        if (!links.length) return false;
+        if (!checking) this.openStudio("capture", links.join("\n"));
+        return true;
+      },
+    });
+    const canRead = (file: TFile | null): file is TFile => {
+      if (!file) return false;
+      const front = this.app.metadataCache.getFileCache(file)?.frontmatter;
+      return !!front && !!entryFromMetadata(file.path, front, file.stat.mtime);
+    };
+    const match = (file: TFile, selection: string): void => {
+      this.openStudio("library");
+      this.studio?.readPair(file.path, selection.trim());
+    };
+    this.addCommand({
+      id: "pair-active-note", name: "给这篇抖音笔记或摘录找一篇对读",
+      editorCheckCallback: (checking, editor, ctx) => {
+        if (!canRead(ctx.file)) return false;
+        if (!checking) match(ctx.file, editor.getSelection());
+        return true;
+      },
+    });
+    this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, ctx) => {
+      const links = parseShareInputs(editor.getSelection(), Number.MAX_SAFE_INTEGER);
+      if (links.length) menu.addItem((item) => item.setIcon(ICON).setTitle("收集到月 · 抖音知识库")
+        .onClick(() => this.openStudio("capture", links.join("\n"))));
+      const file = ctx.file;
+      if (canRead(file)) {
+        const selection = editor.getSelection().trim();
+        menu.addItem((item) => item.setIcon("book-open")
+          .setTitle(selection ? "从这句话开始对读" : "给这篇找一篇对读")
+          .onClick(() => match(file, selection)));
+      }
+    }));
+    this.registerObsidianProtocolHandler("yue-douyin-knowledge", (params) => {
+      const link = parseShareInputs(params.url || "", 1)[0];
+      this.openStudio(params.view === "library" ? "library" : "capture", link);
+    });
+    const container = this.addStatusBarItem();
+    container.addClass("yue-status");
+    const button = container.createEl("button", {
+      attr: { "aria-label": "打开月 · 抖音知识库", title: "月 · 抖音知识库" },
+    });
+    setIcon(button.createSpan(), ICON);
+    this.status = button.createSpan();
+    this.registerDomEvent(button, "click", () => this.openStudio());
+    this.changed();
     this.addSettingTab(new YueSettingsTab(this.app, this));
-
-    this.addRibbonIcon("download", "导入抖音知识", () => {
-      new ImportModal(this.app, this).open();
-    });
-    this.addCommand({
-      id: "import-douyin-knowledge",
-      name: "导入抖音知识",
-      callback: () => new ImportModal(this.app, this).open(),
-    });
-    this.addCommand({
-      id: "discover-douyin-knowledge",
-      name: "搜索或发现抖音知识",
-      callback: () => new DiscoveryModal(this.app, this).open(),
-    });
-    this.addCommand({
-      id: "check-local-service",
-      name: "检查本地服务连接",
-      callback: () => void this.showHealthNotice(),
-    });
-
-    this.statusBarEl = this.addStatusBarItem();
-    this.statusBarEl.setText("抖音知识：检查中");
-    window.setTimeout(() => void this.refreshHealthStatus(), 1500);
+    const handle = window.setTimeout(() => {
+      if (!this.health && !this.checking && !this.serviceError) this.refresh();
+    }, 1200);
+    this.register(() => window.clearTimeout(handle));
   }
 
   override onunload(): void {
-    this.statusBarEl = null;
+    this.disposed = true;
+    this.queue?.shutdown();
+    this.studio?.close();
+    this.status = undefined;
+    this.healthRun++;
+  }
+
+  openStudio(section: Section = "capture", text?: string): void {
+    if (this.studio) { this.studio.navigate(section, text); return; }
+    const modal = new StudioModal(this.app, this, section, text, () => {
+      if (this.studio === modal) this.studio = undefined;
+    });
+    this.studio = modal;
+    modal.open();
   }
 
   client(): BackendClient {
-    return new BackendClient({
-      serverUrl: this.settings.serverUrl,
-      timeoutSeconds: this.settings.requestTimeoutSeconds,
-    });
+    return new BackendClient({ serverUrl: this.settings.serverUrl, timeoutSeconds: this.settings.requestTimeoutSeconds });
   }
 
-  async loadSettings(): Promise<void> {
-    const stored = (await this.loadData()) as Partial<YueSettings> | null;
-    this.settings = { ...DEFAULT_SETTINGS, ...(stored ?? {}) };
+  saveSettings(): Promise<void> {
+    if (!this.storing) return Promise.reject(new Error("设置读取失败，为保留原文件已暂停写入。"));
+    const snapshot = { ...this.saved, ...this.settings, inbox: this.queue.items.map((item) => ({ ...item })),
+      heldThoughts: this.queue.held.map((item) => ({ ...item })) };
+    const write = this.writeChain.then(() => this.saveData(snapshot));
+    this.writeChain = write.catch(() => undefined);
+    return write;
   }
 
-  async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+  get serviceLabel(): string {
+    if (this.checking) return "检查中";
+    if (!this.health) return this.serviceError ? "服务离线" : "待检查";
+    return this.health.pipeline_ready === false ? "部分可用" : "已连接";
   }
 
-  hasDouyinId(id: string): boolean {
-    const target = String(id || "").trim();
-    if (!target) return false;
-    return this.app.vault.getMarkdownFiles().some((file) => {
-      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-      return String(frontmatter?.douyin_id ?? "").trim() === target;
-    });
+  private changed(): void {
+    if (this.disposed) return;
+    const running = this.queue.progress;
+    const total = this.queue.items.length;
+    const suffix = running ? `${running.index}/${running.total} ${running.stage}` :
+      total ? `${total} 条待处理` : this.queue.held.length ? `${this.queue.held.length} 条新想法` : this.serviceLabel;
+    this.status?.setText(`月 · 抖音　${suffix}`);
+    this.studio?.updateStatus();
   }
 
-  showError(title: string, error: unknown): void {
-    new Notice(`${title}\n\n${describeError(error)}`, 9000);
+  refresh(): void {
+    if (!this.checking) void this.checkService().catch(() => undefined);
   }
 
-  async showHealthNotice(): Promise<void> {
+  async checkService(client?: BackendClient): Promise<HealthResponse> {
+    const seq = ++this.healthRun;
+    this.checking = true;
+    this.changed();
     try {
-      const health = await this.client().health();
-      if (!health.success) throw new Error("本地服务没有返回正常状态。");
-      const ready = health.pipeline_ready !== false;
-      const missing: string[] = [];
-      if (health.checks?.ffmpeg?.available === false) missing.push("FFmpeg");
-      if (health.checks?.faster_whisper?.available === false) missing.push("faster-whisper");
-      if (ready) {
-        new Notice("本地服务连接正常。");
-      } else {
-        new Notice(`本地服务已连接，但缺少：${missing.join("、") || "流水线依赖"}`, 7000);
-      }
+      const health = await (client || this.client()).health();
+      if (seq === this.healthRun) { this.health = health; this.serviceError = ""; }
+      return health;
     } catch (error) {
-      this.showError("本地服务连接失败", error);
+      if (seq === this.healthRun) { this.health = undefined; this.serviceError = recoveryText(error); }
+      throw error;
+    } finally {
+      if (seq === this.healthRun) { this.checking = false; this.changed(); }
     }
-  }
-
-  private async refreshHealthStatus(): Promise<void> {
-    try {
-      const health = await this.client().health();
-      this.statusBarEl?.setText(
-        health.pipeline_ready === false ? "抖音知识：服务未就绪" : "抖音知识：已连接"
-      );
-    } catch {
-      this.statusBarEl?.setText("抖音知识：未连接");
-    }
-  }
-
-  async importCandidates(
-    candidates: ImportCandidate[],
-    onProgress?: (message: string) => void
-  ): Promise<BatchSummary> {
-    const limited = candidates.slice(0, 10);
-    const summary: BatchSummary = { created: 0, duplicates: 0, failed: 0 };
-    let lastCreated: TFile | null = null;
-    const processedIds = new Set<string>();
-
-    for (let index = 0; index < limited.length; index++) {
-      const candidate = limited[index];
-      if (!candidate) continue;
-      onProgress?.(`正在处理 ${index + 1}/${limited.length}`);
-      try {
-        let knownId = candidate.knownId?.trim();
-        let sourceUrl = candidate.input;
-        if (!knownId) {
-          const info = await this.client().info(candidate.input);
-          knownId = info.video_id;
-          sourceUrl = info.source_url || candidate.input;
-        }
-        if (knownId && (processedIds.has(knownId) || this.hasDouyinId(knownId))) {
-          summary.duplicates++;
-          continue;
-        }
-
-        const client = this.client();
-        const result = await client.extract(
-          candidate.input,
-          this.settings.whisperModel,
-          this.settings.transcriptMode
-        );
-        if (!result.video_id) throw new Error("本地服务没有返回作品 ID。");
-        if (processedIds.has(result.video_id) || this.hasDouyinId(result.video_id)) {
-          summary.duplicates++;
-          continue;
-        }
-        processedIds.add(result.video_id);
-        lastCreated = await writeKnowledgeNote(
-          this.app,
-          this.settings,
-          client,
-          result,
-          result.source_url || sourceUrl
-        );
-        summary.created++;
-        summary.lastCreatedPath = lastCreated.path;
-      } catch (error) {
-        summary.failed++;
-        this.showError(`第 ${index + 1} 条导入失败`, error);
-      }
-    }
-
-    onProgress?.("处理完成");
-    new Notice(
-      `知识入库完成：新增 ${summary.created}，重复 ${summary.duplicates}，失败 ${summary.failed}`,
-      6000
-    );
-    if (lastCreated && this.settings.openAfterCreate) {
-      await this.app.workspace.getLeaf(false).openFile(lastCreated);
-    }
-    return summary;
   }
 }

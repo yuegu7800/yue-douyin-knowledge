@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { sourceModules } from "./helpers.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -36,17 +36,7 @@ test("release files and independent implementation record exist", () => {
 });
 
 test("share parser keeps unique Douyin links and enforces the batch limit", () => {
-  const filename = path.join(root, "src", "utils.ts");
-  const source = fs.readFileSync(filename, "utf8");
-  const output = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2018,
-    },
-  }).outputText;
-  const localModule = { exports: {} };
-  new Function("module", "exports", output)(localModule, localModule.exports);
-  const { parseShareInputs, safePathSegment } = localModule.exports;
+  const { parseShareInputs, safePathSegment } = sourceModules()("./utils");
   const repeated = Array.from(
     { length: 12 },
     (_, index) => `https://v.douyin.com/item${index}/`

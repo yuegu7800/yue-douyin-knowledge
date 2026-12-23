@@ -8,6 +8,7 @@ import type {
   WhisperModel,
 } from "./contracts";
 import { apiFailureToError, YueError } from "./errors";
+import { SERVICE_ID } from "./contracts";
 import { joinUrl, normalizeServerUrl } from "./utils";
 
 interface ClientOptions {
@@ -24,8 +25,14 @@ export class BackendClient {
     this.timeoutMs = Math.max(10, options.timeoutSeconds) * 1000;
   }
 
-  health(): Promise<HealthResponse> {
-    return this.json<HealthResponse>("/api/health", { method: "GET" });
+  async health(): Promise<HealthResponse> {
+    const health = await this.json<HealthResponse>("/api/health", { method: "GET" }, 4500);
+    if (health.service_id !== SERVICE_ID) {
+      throw new YueError("这个地址不是月的提取服务，请检查地址和端口。", {
+        stage: "health", code: "SERVICE_MISMATCH",
+      });
+    }
+    return health;
   }
 
   info(input: string): Promise<ContentInfo> {
@@ -35,12 +42,15 @@ export class BackendClient {
   extract(
     input: string,
     model: WhisperModel,
-    transcriptMode: TranscriptMode
+    transcriptMode: TranscriptMode,
+    hints = ""
   ): Promise<ExtractResult> {
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(this.baseUrl).hostname);
     return this.post<ExtractResult>("/api/video/extract", {
       url: input,
       model,
       transcript_mode: transcriptMode,
+      ...(local && transcriptMode !== "ocr" && hints.trim() ? { hotwords: hints.trim() } : {}),
       keep_media: false,
     });
   }
@@ -66,7 +76,7 @@ export class BackendClient {
       method: "GET",
       throw: false,
     });
-    if (response.status < 200 || response.status >= 300) {
+    if (response.status < 200 || response.status >= 300 || !response.arrayBuffer.byteLength) {
       throw new YueError(`媒体下载失败（HTTP ${response.status}）`, {
         code: "MEDIA_DOWNLOAD_FAILED",
         stage: "download",
@@ -87,13 +97,14 @@ export class BackendClient {
 
   private async json<T>(
     path: string,
-    options: Omit<RequestUrlParam, "url" | "throw">
+    options: Omit<RequestUrlParam, "url" | "throw">,
+    timeoutMs?: number
   ): Promise<T> {
     const response = await this.requestWithTimeout({
       ...options,
       url: `${this.baseUrl}${path}`,
       throw: false,
-    });
+    }, timeoutMs);
     let payload: unknown;
     try {
       payload = response.json;
@@ -107,17 +118,19 @@ export class BackendClient {
     if (response.status < 200 || response.status >= 300) {
       throw apiFailureToError(payload, response.status);
     }
-    if (!payload || typeof payload !== "object") {
+    if (!payload || typeof payload !== "object" || !("success" in payload)) {
       throw new YueError("本地服务返回的数据格式不正确。", {
         code: "INVALID_RESPONSE",
         stage: "response",
       });
     }
+    if (payload.success !== true) throw apiFailureToError(payload, response.status);
     return payload as T;
   }
 
   private async requestWithTimeout(
-    options: RequestUrlParam
+    options: RequestUrlParam,
+    timeoutMs = this.timeoutMs
   ): Promise<RequestUrlResponse> {
     let timeoutHandle: number | undefined;
     const timeout = new Promise<never>((_, reject) => {
@@ -130,7 +143,7 @@ export class BackendClient {
               retryable: true,
             })
           ),
-        this.timeoutMs
+        timeoutMs
       );
     });
     try {
