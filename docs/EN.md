@@ -4,6 +4,8 @@
 
 Save Douyin captions and image posts as Markdown in Obsidian. Bring two excerpts together, follow the links back to their sources and write your own response. The interface and writing prompts are in Chinese. Desktop only.
 
+[Try the Chinese writing exercise](https://yuegu7800.github.io/yue-douyin-knowledge/) in a browser. Pick two excerpts, write a response and export Markdown or a Canvas. Put the file in the sample vault to follow both source links. The page keeps drafts in memory and sends no writing to a server. Save your work before closing the tab.
+
 ![Two excerpts in the reading view](images/reading.png)
 
 ## Try it offline
@@ -26,7 +28,7 @@ Pairing uses words from the original passages. It does not call an online langua
 
 ## Install or upgrade
 
-The manifest requires Obsidian desktop 1.4.0 or later. The main test environment was Windows with Obsidian 1.15.1. For a manual installation, extract the plugin ZIP under `<vault>/.obsidian/plugins/`. Check that the directory `yue-douyin-knowledge` directly contains `main.js`, `manifest.json` and `styles.css`. Reload the vault and enable the plugin.
+The manifest requires Obsidian desktop 1.4.0 or later. Tested on Windows with Obsidian 1.15.1 and 1.16.2. For a manual installation, extract the plugin ZIP under `<vault>/.obsidian/plugins/`. Check that the directory `yue-douyin-knowledge` directly contains `main.js`, `manifest.json` and `styles.css`. Reload the vault and enable the plugin.
 
 When upgrading, back up the folder and keep `data.json`. Replace only the three plugin files. The companion now defaults to `http://127.0.0.1:5051`. Check older settings that use port 5050. Upgrade both components to use comparison mode. To roll back, save a copy of the current queue and settings before restoring the matching files from your backup.
 

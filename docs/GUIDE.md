@@ -2,11 +2,13 @@
 
 [返回主页](../README.md)　·　[一分钟体验](try.md)　·　[更新记录](../CHANGELOG.md)　·　[English](EN.md)
 
+**[在浏览器里试写](https://yuegu7800.github.io/yue-douyin-knowledge/)**　网页使用六篇原创摘录，不读取本地库。把导出的笔记或白板放进解压后的[体验库](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.1.0/yue-demo-1.1.0.zip)，双链会指向对应原文。
+
 ## 从哪里打开
 
 ![左侧月牙、右下角状态栏和命令面板](images/entrances.png)
 
-在当前库的 **设置 → 第三方插件** 里确认已启用 **Yue Douyin Knowledge**。各库独立管理插件。安装后可以从以下位置进入。
+在当前库的 **设置 → 第三方插件** 里确认已启用 **Yue Douyin Knowledge**。各库独立管理插件。第一次点「安装」后，请在同一页面再点一次「启用」。然后任选一个入口。
 
 - 左侧功能区的青绿色月牙播放图标。
 - 右下角状态栏的 **月 · 抖音**。这里也显示连接状态和批次进度。
@@ -48,7 +50,7 @@
 
 ## 版本和安装
 
-- 插件 ID 为 `yue-douyin-knowledge`，支持 Obsidian 桌面版，清单最低版本 1.4.0。当前实现主要在 Windows 版 Obsidian 1.15.1 验证。
+- 插件 ID 为 `yue-douyin-knowledge`，支持 Obsidian 桌面版，清单最低版本 1.4.0。已在 Windows 的 Obsidian 1.15.1 和 1.16.2 验证。
 - 在[社区插件市场](https://community.obsidian.md/plugins/yue-douyin-knowledge)安装或检查更新。也可以[下载 1.1.0 手动安装包](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.1.0/yue-douyin-knowledge-1.1.0.zip)。手动安装时将同一版本的 `main.js`、`manifest.json`、`styles.css` 放入 `<库>/.obsidian/plugins/yue-douyin-knowledge/`。升级前备份此目录，保留 `data.json`。
 - 在线解析、提取和发现需要另装 [月的配套服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend)。Windows 先运行其 `setup-windows.bat`，准备好 FFmpeg，再用启动器或 `run-web.bat`。逐句对照需要支持 `compare` 的 1.1.0 服务。
 - 默认服务为 `http://127.0.0.1:5051`。启动器保留自定义地址。旧版曾使用 5050，升级时请确认插件和服务指向同一端口。点面板右上角的连接状态可看依赖、版本并重新检查。
