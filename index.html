@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="canonical" href="https://yuegu7800.github.io/yue-douyin-knowledge/" />
+    <meta property="og:url" content="https://yuegu7800.github.io/yue-douyin-knowledge/" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';img-src 'self';media-src 'self';style-src 'self';script-src 'self';connect-src 'none';base-uri 'none';form-action 'none'"
+    />
+    <title>留三秒给对方 · 月 · 抖音知识库 1.1.0</title>
+    <meta
+      name="description"
+      content="两篇摘录，一场对读。选两句原文，写一场戏，保存为带出处的 Markdown 或 Obsidian 白板。再听三秒，找出画面和声音差的那个字。"
+    />
+    <meta property="og:title" content="留三秒给对方 · 月 · 抖音知识库 1.1.0" />
+    <meta property="og:description" content="把「沉默」从台词里删掉，写一场让人看得见的告别。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta
+      property="og:image"
+      content="https://yuegu7800.github.io/yue-douyin-knowledge/social-preview.jpg"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="一只纸船穿过月光。把视频里的话，和旧笔记放在一起读。" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./moon.png" />
+    <link rel="stylesheet" href="./reader.css" />
+  </head>
+  <body>
+    <nav aria-label="页面导航">
+      <div class="wrap">
+        <a class="brand" href="#home"
+          ><svg viewBox="0 0 100 100" aria-hidden="true">
+            <path stroke-width="7" d="M46 8A42 42 0 1 0 91 64C61 76 30 45 46 8Z" />
+            <path d="M61 13L91 32L61 51Z" fill="currentColor" /></svg
+          >月 · 抖音知识库 <span>1.1.0</span></a
+        >
+        <div class="navlinks">
+          <a href="#sound">听力题</a
+          ><a
+            class="out"
+            href="https://github.com/yuegu7800/yue-douyin-knowledge/releases/tag/1.1.0"
+            target="_blank"
+            rel="noopener"
+            >发布页<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12" /></svg></a
+          ><button id="theme" aria-label="切换夜色" title="切换夜色"></button>
+        </div>
+      </div>
+    </nav>
+    <header class="hero" id="home">
+      <div class="wrap">
+        <div class="kicker">OBSIDIAN <i></i> 一分钟对读</div>
+        <h1>留三秒给对方</h1>
+        <p class="lede">读两句原文，<span>用一个动作写出告别。</span></p>
+      </div>
+    </header>
+    <main class="wrap">
+      <noscript
+        ><div class="notice">
+          这个练习需要 JavaScript。也可以直接<a
+            href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/1.1.0/docs/try.md"
+            >在 GitHub 阅读静态版</a
+          >。
+        </div></noscript
+      >
+      <section aria-labelledby="topic">
+        <div class="top">
+          <h2 id="topic"><span class="num">01</span><span id="topicName">两篇里的「沉默」</span></h2>
+          <button class="action" id="next">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M21 4v6h-6M3 20v-6h6M21 10A9 9 0 0 0 4 7M3 14a9 9 0 0 0 17 3" /></svg
+            >换一组
+          </button>
+        </div>
+        <div class="pair" id="pair" aria-live="polite"></div>
+        <div class="editor">
+          <div class="tabs" role="group" aria-label="写作提示">
+            <button aria-pressed="true">写场戏</button><button aria-pressed="false">找分歧</button
+            ><button aria-pressed="false">试一次</button>
+          </div>
+          <label for="thought" id="prompt"></label>
+          <textarea
+            id="thought"
+            rows="3"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="试着写下一个动作，或是你的一句回答……"
+          ></textarea>
+          <div class="ctrls">
+            <div class="indic">
+              <button id="openExample" aria-expanded="false" aria-controls="example">读一条示例</button
+              ><span id="privacy">只在本页暂存，关闭前请保存</span>
+            </div>
+            <div class="actions">
+              <button class="file alt" id="copy">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="8" y="8" width="13" height="13" rx="2" />
+                  <path d="M16 5V3H3v13h2" /></svg
+                >复制笔记</button
+              ><button class="file alt" id="canvas">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="10" rx="1" />
+                  <rect x="14" y="3" width="7" height="6" rx="1" />
+                  <rect x="3" y="17" width="7" height="4" rx="1" />
+                  <rect x="14" y="13" width="7" height="8" rx="1" /></svg
+                >保存白板</button
+              ><button class="file" id="save">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+                >保存 Markdown
+              </button>
+            </div>
+          </div>
+          <aside id="example" hidden>
+            <span>一种写法</span>
+            <p></p>
+          </aside>
+          <p id="status" role="status">把导出文件放进「留三秒给对方」体验库，就能点回两篇原文。</p>
+          <label hidden id="fallback"
+            >复制下面的笔记<textarea id="fallbackText" rows="8" readonly></textarea>
+          </label>
+        </div>
+      </section>
+      <section class="listen" id="sound" aria-labelledby="listenTitle">
+        <div>
+          <span class="num">02</span>
+          <h2 id="listenTitle">你听到的是哪个字？</h2>
+          <p>同一句话，画面和声音有一处不同。听完选一个词，再打开文字对照。</p>
+          <button class="action" id="answer" aria-controls="reveal" aria-expanded="false">
+            查看文字对照
+          </button>
+          <div id="reveal" role="status" hidden></div>
+        </div>
+        <div>
+          <div class="audio">
+            <div class="top"><span>《月光和日出》· 合成语音</span><span>00:04.5</span></div>
+            <h3>请把这句话写进日记</h3>
+            <div class="top">
+              <button id="play" aria-label="播放三秒语音">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 21 12 6 21z" /></svg>
+              </button>
+              <div id="wave" class="wave" aria-hidden="true"></div>
+              <span id="hear">0:03</span>
+            </div>
+            <div class="choices" role="group" aria-label="你听到的是">
+              <button aria-pressed="false">日记</button><button aria-pressed="false">笔记</button>
+            </div>
+            <audio preload="metadata" src="./sound.wav" id="soundbite"></audio>
+          </div>
+        </div>
+      </section>
+      <section class="nextStep" aria-labelledby="start">
+        <h2 id="start"><span class="num">03</span>带回自己的笔记</h2>
+        <p>
+          解压体验库，在 Obsidian
+          里单独打开「留三秒给对方」，再把刚才保存的笔记或白板放进去。双击白板中间的文字，就能接着写。
+        </p>
+        <div class="actions">
+          <a
+            class="file"
+            target="_blank"
+            rel="noopener"
+            href="https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.1.0/yue-demo-1.1.0.zip"
+            >下载体验库</a
+          ><a
+            class="file alt"
+            href="https://community.obsidian.md/plugins/yue-douyin-knowledge"
+            target="_blank"
+            rel="noopener"
+            >在 Obsidian 安装</a
+          >
+        </div>
+        <p class="note">
+          桌面端启用 Yue Douyin Knowledge
+          后，点左侧月牙，在「回看」里搜一个词。提取抖音作品和对照新视频的字幕与语音需要<a
+            href="https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/tag/1.1.0"
+            target="_blank"
+            rel="noopener"
+            >本地服务</a
+          >。在线功能受平台限制。
+        </p>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <p>六篇虚构摘录 · 本页不读取你的笔记，也不上传输入内容。</p>
+        <div class="actions">
+          <a
+            href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/1.1.0/docs/GUIDE.md"
+            target="_blank"
+            rel="noopener"
+            >使用指南</a
+          ><a
+            href="https://github.com/yuegu7800/yue-douyin-knowledge/blob/1.1.0/docs/EN.md"
+            target="_blank"
+            rel="noopener"
+            lang="en"
+            >English guide</a
+          ><a href="https://github.com/yuegu7800/yue-douyin-knowledge" target="_blank" rel="noopener"
+            >GitHub</a
+          >
+        </div>
+      </div>
+    </footer>
+    <script src="./reader.js"></script>
+  </body>
+</html>
