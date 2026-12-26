@@ -116,13 +116,17 @@ export class StudioModal extends Modal implements Studio {
     this.close();
   }
 
-  updateStatus(): void {
+  updateStatus(progressOnly = false): void {
     if (!this.visible) return;
     const plugin = this.plugin;
     const running = plugin.queue.progress;
     this.status.setAttr("data-state", plugin.checking ? "checking" : plugin.partial ? "partial" :
       plugin.health ? "ready" : "offline");
     this.status.setText(running ? `${running.index} / ${running.total} · ${running.stage}` : plugin.serviceLabel);
+    if (progressOnly) {
+      if (this.section === "capture") this.capture.updateProgress();
+      return;
+    }
     const tab = this.tabs.get("capture");
     if (tab) {
       const count = plugin.queue.items.length;
@@ -164,6 +168,11 @@ export class StudioModal extends Modal implements Studio {
       }
       const browser = checks?.douyin_browser;
       const fixes: string[] = [];
+      if (p.health.extraction_jobs && p.client().isLocal) {
+        hint(root, "支持后台提取。保持本地服务运行，重开这个库会自动接收已提交的任务。");
+      } else {
+        fixes.push("当前连接使用同步提取，长视频可能超时。后台提取需要 1.2.1 或更新版本的本机服务。");
+      }
       if (browser?.enabled === false) fixes.push("当前服务已关闭浏览器搜索，可到抖音网页复制链接。");
       else if (browser?.installed === false) fixes.push("未找到搜索浏览器，请安装 Chrome 或配置 Edge。");
       if (checks?.ffmpeg?.available === false) fixes.push("语音功能需要 FFmpeg，安装后重新打开服务窗口。");

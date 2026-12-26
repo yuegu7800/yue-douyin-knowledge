@@ -1,5 +1,6 @@
 import type { App, TFile } from "obsidian";
 import type { BackendClient } from "./backend";
+import { followJob, type JobDisplay } from "./background";
 import { BATCH_SIZE, type Candidate, type HealthResponse, type HeldThought, type QueueItem, type Receipt, type YueSettings } from "./contracts";
 import { recoveryText, YueError } from "./errors";
 import type { Library } from "./library";
@@ -9,7 +10,7 @@ import { candidateKey, douyinUrl, idFromUrl, safeFolder, validId } from "./utils
 
 interface Hooks {
   save: () => Promise<void>;
-  changed: () => void;
+  changed: (progressOnly?: boolean) => void;
   check: (client: BackendClient) => Promise<HealthResponse>;
   report: (message: string) => void;
 }
@@ -20,6 +21,7 @@ export interface Progress {
   item: QueueItem;
   stage: string;
   stopping: boolean;
+  background?: JobDisplay;
 }
 
 export class ImportQueue {
@@ -28,6 +30,7 @@ export class ImportQueue {
   private readonly releasing = new Set<HeldThought>();
   progress?: Progress;
   private disposed = false;
+  private readonly shutdownSignal = new AbortController();
 
   constructor(
     private readonly app: App,
@@ -82,7 +85,7 @@ export class ImportQueue {
     return file;
   }
 
-  shutdown(): void { this.disposed = true; this.stop(); }
+  shutdown(): void { this.disposed = true; this.shutdownSignal.abort(); this.stop(); }
   stop(): void {
     if (this.progress) this.progress.stopping = true;
     this.hooks.changed();
@@ -155,9 +158,13 @@ export class ImportQueue {
     this.receipts.splice(20);
   }
 
-  private step(label: string): void {
-    if (this.progress) this.progress.stage = label;
-    this.hooks.changed();
+  private step(label: string, background?: JobDisplay): void {
+    const progressOnly = !!(this.progress?.background && background);
+    if (this.progress) {
+      this.progress.stage = label;
+      this.progress.background = background;
+    }
+    this.hooks.changed(progressOnly);
   }
 
   private async handle(item: QueueItem, settings: YueSettings, client: BackendClient, health: HealthResponse): Promise<TFile | undefined> {
@@ -168,7 +175,9 @@ export class ImportQueue {
       item.title = info.title || item.title;
     }
     if (!item.knownId) throw new Error("作品缺少有效编号，未写入笔记。");
-    const existing = this.library.lookup(item.knownId);
+    const existing = this.library.lookup(item.knownId) ||
+      (item.job ? await this.library.findPendingNote(item.knownId) : undefined);
+    if (this.disposed) return;
     if (existing) {
       this.hold(existing, item.knownId, item.thought);
       this.record(existing, "duplicate", item.title);
@@ -179,11 +188,19 @@ export class ImportQueue {
       throw new Error("当前服务不支持对照，请更新本地服务或改用自动提取。");
     }
     if (this.disposed) return;
-    this.step(mode === "compare" ? "对照字幕和语音" : "提取文案");
-    const result = await client.extract(item.input, settings.whisperModel, mode, settings.whisperHints);
-    if (this.disposed) return;
+    const background = client.isLocal && health.extraction_jobs === true;
+    if (item.job && !background) throw new Error("请重新连接支持后台提取的本机服务，再接收结果。");
+    if (!background) this.step(mode === "compare" ? "对照字幕和语音" : "提取文案");
+    const result = background
+      ? await followJob(item, settings, client, {
+        signal: this.shutdownSignal.signal, save: this.hooks.save,
+        show: (info) => this.step(info.label, info),
+      })
+      : await client.extract(item.input, settings.whisperModel, mode, settings.whisperHints);
+    if (this.disposed || !result) return;
     const id = validId(result.video_id);
     if (!id || item.knownId !== id) {
+      item.job = undefined;
       throw new Error("提取结果与原作品编号不同，已停止写入。");
     }
     const found = this.library.lookup(id);
@@ -219,6 +236,7 @@ export class ImportQueue {
         if (this.disposed || this.progress.stopping) break;
         this.progress.item = item;
         this.progress.index = i + 1;
+        this.progress.background = undefined;
         item.error = undefined;
         let pause = false;
         try {
@@ -230,8 +248,8 @@ export class ImportQueue {
           if (this.disposed) return;
           failures++;
           item.error = recoveryText(error);
-          pause = error instanceof YueError && [
-            "BACKEND_UNREACHABLE", "REQUEST_TIMEOUT", "SERVICE_BUSY",
+          pause = !!item.job || error instanceof YueError && [
+            "BACKEND_UNREACHABLE", "REQUEST_TIMEOUT", "SERVICE_BUSY", "JOB_INTERRUPTED", "JOB_NOT_FOUND",
             "DOUYIN_VERIFICATION_REQUIRED", "DOUYIN_BROWSER_LOGIN_REQUIRED", "DOUYIN_BROWSER_BUSY",
           ].includes(error.code || "");
         }

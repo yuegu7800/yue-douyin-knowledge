@@ -153,6 +153,9 @@ export function readQueue(value: unknown): QueueItem[] {
       thought: typeof item.thought === "string" ? item.thought : undefined,
       mode: isMode(item.mode) ? item.mode : undefined,
       error: typeof item.error === "string" ? item.error : undefined,
+      job: typeof item.job?.id === "string" && /^[a-f0-9]{32}$/.test(item.job.id) &&
+        typeof item.job.server === "string" && validId(item.knownId)
+        ? { id: item.job.id, server: item.job.server } : undefined,
     });
   }
   return items;

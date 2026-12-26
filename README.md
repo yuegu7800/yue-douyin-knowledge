@@ -1,10 +1,10 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/images/scout-dark.jpg"><img src="./docs/images/scout-light.jpg" width="100%" alt="探知 Source Scout · 粘贴抖音链接，或按关键词找视频。筛选后批量提取，保存有出处的 Obsidian 笔记。"></picture>
 
-**[安装插件](https://community.obsidian.md/plugins/yue-douyin-knowledge)**　·　**[下载配套服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/download/1.2.0/yue-douyin-knowledge-backend-1.2.0.zip)**　·　[操作演示](https://yuegu7800.github.io/yue-douyin-knowledge/#tour)　·　[使用指南](./docs/GUIDE.md)　·　[English](./docs/EN.md)
+**[安装插件](https://community.obsidian.md/plugins/yue-douyin-knowledge)**　·　**[下载配套服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/download/1.2.1/yue-douyin-knowledge-backend-1.2.1.zip)**　·　[操作演示](https://yuegu7800.github.io/yue-douyin-knowledge/#tour)　·　[使用指南](./docs/GUIDE.md)　·　[English](./docs/EN.md)
 
 **探知 · Source Scout** 是 Obsidian 桌面插件。粘贴抖音视频或图文的分享链接，也可以按关键词搜索作品。选好后批量提取，保存带作者、出处和时间点或页码的 Markdown 笔记。
 
-**当前支持抖音。** 在线搜索和链接提取需要[本地服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/tag/1.2.0)。原名 Yue Douyin Knowledge。[查看 1.2.0 更新](https://github.com/yuegu7800/yue-douyin-knowledge/releases/tag/1.2.0)。
+**当前支持抖音。** 在线搜索和链接提取需要[本地服务](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/tag/1.2.1)。原名 Yue Douyin Knowledge。**长视频后台提取需要插件和本机服务都升级到 1.2.1。** [查看升级步骤](https://github.com/yuegu7800/yue-douyin-knowledge/releases/tag/1.2.1)。
 
 下方截图来自 Obsidian 桌面端。摄影作品、署名和编号均为原创示例，用于说明操作。
 
@@ -29,11 +29,13 @@
 
 ![发现页搜索逆光人像，筛选并勾选作品。界面使用原创测试数据，非平台实时结果](./docs/images/discover.png)
 
-[试一次关键词筛选 →](https://yuegu7800.github.io/yue-douyin-knowledge/#search)　网页使用原创样例。实际搜索由本机浏览器访问抖音，平台可能要求登录、本人验证或不返回结果。使用 1.2.0 本地服务时，可以点 **在专用浏览器查找**，到抖音自行完成验证。也可以点 **在抖音网页搜索**，复制作品链接后点 **粘贴链接到收集**。
+[试一次关键词筛选 →](https://yuegu7800.github.io/yue-douyin-knowledge/#search)　网页使用原创样例。实际搜索由本机浏览器访问抖音，平台可能要求登录、本人验证或不返回结果。使用 1.2.1 本地服务时，可以点 **在专用浏览器查找**，到抖音自行完成验证。也可以点 **在抖音网页搜索**，复制作品链接后点 **粘贴链接到收集**。
 
 ## 3　一次整理多条作品
 
-整批粘贴链接，点 **先存待处理** 或直接提取。按作品编号查重，每轮最多处理 10 条。可暂停后续、单条重试，或在有未处理作品时点「只重试失败项」。重启后在「收集」手动继续。重复作品不会覆盖原笔记。
+整批粘贴链接，点 **先存待处理** 或直接提取。按作品编号查重，每轮最多处理 10 条。可暂停后续、单条重试，或在有未处理作品时点「只重试失败项」。重复作品不会覆盖原笔记。
+
+**长视频**　插件和本机服务都升级到 1.2.1 后，收集页会显示当前处理阶段、已用时间和进度。关掉面板后，这一批会继续处理。退出 Obsidian 时请保持本地服务运行，重开原库即可接收已提交的任务。此时剩余链接需手动开始。[长视频使用说明](./docs/GUIDE.md#长视频)
 
 ![待处理队列，可分别开始、重试或移除](./docs/images/batch.png)
 
@@ -50,7 +52,7 @@
 | 顺序 | 在 Windows 上操作 |
 | --- | --- |
 | ① 安装插件 | Obsidian 桌面端 → 设置 → 第三方插件 → 浏览，搜 **Source Scout**。安装后在 **当前库启用**。若目录显示旧名，可搜 Yue Douyin Knowledge。 |
-| ② 安装服务 | 准备 64 位 Python 3.11+、FFmpeg 和 Chrome。[下载服务 ZIP](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/download/1.2.0/yue-douyin-knowledge-backend-1.2.0.zip)，解压到新目录，首次运行 `setup-windows.bat`。 |
+| ② 安装服务 | 准备 64 位 Python 3.11+、FFmpeg 和 Chrome。[下载服务 ZIP](https://github.com/yuegu7800/yue-douyin-knowledge-backend/releases/download/1.2.1/yue-douyin-knowledge-backend-1.2.1.zip)，解压到新目录，首次运行 `setup-windows.bat`。 |
 | ③ 连接 | 双击 `run-web.bat` 并保持窗口打开。点探知右上角的连接状态，检查依赖和端口，默认地址为 `http://127.0.0.1:5051`。 |
 | ④ 保存第一篇 | 在「收集」粘贴一条你有权使用的抖音分享链接，点「提取入库」。打开新笔记，确认原作链接和正文。 |
 
@@ -58,7 +60,7 @@
 
 **暂时不装服务也能试。** 下载[原创字幕](https://yuegu7800.github.io/yue-douyin-knowledge/sample.srt)，在 **收集 → 文字摘录 → 打开字幕文件** 选择 SRT，再点「保存摘录」。文本、VTT 和 TXT 也可以使用。
 
-[手动安装包](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.0/yue-douyin-knowledge-1.2.0.zip) · [配套服务说明](https://github.com/yuegu7800/yue-douyin-knowledge-backend) · [完整安装与升级步骤](./docs/GUIDE.md) · [下载校验值](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.0/SHA256SUMS.txt)
+[手动安装包](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.1/yue-douyin-knowledge-1.2.1.zip) · [配套服务说明](https://github.com/yuegu7800/yue-douyin-knowledge-backend) · [完整安装与升级步骤](./docs/GUIDE.md) · [下载校验值](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.1/SHA256SUMS.txt)
 
 ## 6　常用操作
 
@@ -71,7 +73,7 @@
 
 ## 7　进阶用法
 
-用「字幕与语音对照」提取后，可在「回看」里核对差异，并另存校对稿。也能从两篇旧笔记摘出原句，写成带双链的笔记或白板。[离线练习](./docs/try.md) · [进阶体验库 ZIP](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.0/yue-demo-1.2.0.zip)
+用「字幕与语音对照」提取后，可在「回看」里核对差异，并另存校对稿。也能从两篇旧笔记摘出原句，写成带双链的笔记或白板。[离线练习](./docs/try.md) · [进阶体验库 ZIP](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.1/yue-demo-1.2.1.zip)
 
 ## 8　常见问题
 

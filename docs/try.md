@@ -47,7 +47,7 @@
 
 ![白板中有两条来源、两句原文、一条提示和一格可以改写的回答](images/canvas.png)
 
-1. [下载体验库](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.0/yue-demo-1.2.0.zip)，解压后在 Obsidian 中单独打开 **留三秒给对方** 文件夹。
+1. [下载体验库](https://github.com/yuegu7800/yue-douyin-knowledge/releases/download/1.2.1/yue-demo-1.2.1.zip)，解压后在 Obsidian 中单独打开 **留三秒给对方** 文件夹。
 2. 打开 **对读 · 沉默.canvas**，双击中间下方的「我的联想」，把上面的回答换成你的。需要启用自带的白板核心插件。
 3. 如果装了「探知」，打开 **回看**，搜「沉默」。在《水面下的故事》旁点 **选作对读**，再在《给对话留白》旁点 **和它对读**。切换三个写作提示，点 **生成对读笔记**。
 
@@ -55,7 +55,7 @@
 
 ## 再试试你的耳朵
 
-[下载自制短片（12.6 秒）](https://github.com/yuegu7800/yue-douyin-knowledge/raw/1.2.0/examples/three-seconds/%E6%A0%A1%E5%AF%B9%E7%BB%83%E4%B9%A0/%E6%9C%88%E5%85%89%E5%92%8C%E6%97%A5%E5%87%BA.mp4)，听听第二句和字幕差了哪个字。短片与字幕也在体验库的「校对练习」目录里。
+[下载自制短片（12.6 秒）](https://github.com/yuegu7800/yue-douyin-knowledge/raw/1.2.1/examples/three-seconds/%E6%A0%A1%E5%AF%B9%E7%BB%83%E4%B9%A0/%E6%9C%88%E5%85%89%E5%92%8C%E6%97%A5%E5%87%BA.mp4)，听听第二句和字幕差了哪个字。短片与字幕也在体验库的「校对练习」目录里。
 
 <details>
 <summary>展开查看两个识别结果</summary>

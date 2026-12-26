@@ -62,6 +62,7 @@ export interface HealthResponse {
   service_version?: string;
   pipeline_ready?: boolean;
   interactive_search?: boolean;
+  extraction_jobs?: boolean;
   transcription_modes?: string[];
   checks?: {
     ffmpeg?: DependencyStatus;
@@ -108,6 +109,17 @@ export interface ExtractResult extends ContentInfo {
   review?: Review | null;
 }
 
+export interface JobUpdate {
+  success: true;
+  job_id: string;
+  state: "running" | "completed" | "failed";
+  stage?: string;
+  elapsed_seconds?: number;
+  progress?: { current: number; total?: number; unit: "bytes" | "seconds" | "pages" };
+  result?: ExtractResult;
+  failure?: ApiFailure;
+}
+
 export interface DiscoveryResponse {
   success: boolean;
   items: DiscoveryItem[];
@@ -123,6 +135,7 @@ export interface Candidate {
 
 export interface QueueItem extends Candidate {
   error?: string;
+  job?: { id: string; server: string };
 }
 
 export interface Receipt {

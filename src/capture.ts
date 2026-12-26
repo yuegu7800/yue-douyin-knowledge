@@ -22,6 +22,7 @@ export class CapturePane {
   private chooseFile: HTMLButtonElement;
   private busy = false;
   private expanded = false;
+  private jobPanel?: HTMLElement;
 
   constructor(private host: Studio, root: HTMLElement) {
     const top = root.createDiv({ cls: "yue-row yue-capture-top" });
@@ -214,11 +215,29 @@ export class CapturePane {
     }
   }
 
+  updateProgress(): void {
+    const detail = this.host.plugin.queue.progress?.background;
+    if (!this.jobPanel || !detail) return;
+    const panel = this.jobPanel;
+    panel.empty();
+    const line = panel.createDiv({ cls: "yue-row" });
+    line.createEl("strong", { text: detail.label });
+    line.createSpan({ cls: "yue-fill", text: detail.position ?? "" });
+    if (detail.percent !== undefined) line.createSpan({ text: String(detail.percent) + "%" });
+    const bar = panel.createEl("progress", { attr: { "aria-label": detail.label + "进度" } });
+    bar.max = 100;
+    if (detail.percent !== undefined) bar.value = detail.percent;
+    const help = detail.label === "正在重连" ? "已保留任务，正在重新获取进度。" :
+      "可以关闭面板。请保持本地服务运行，完成后自动入库。";
+    hint(panel, (detail.elapsed ? "已用 " + detail.elapsed + "　" : "") + help);
+  }
+
   update(): void {
     this.sync();
     const { queue, serviceError, checking } = this.host.plugin;
     const { items, receipts, progress } = queue;
     const parent = this.pending;
+    this.jobPanel = undefined;
     parent.empty();
     if (serviceError && !checking) {
       const alert = parent.createDiv({ cls: "yue-offline yue-row" });
@@ -258,7 +277,12 @@ export class CapturePane {
     const title = parent.createDiv({ cls: "yue-row yue-section-heading" });
     title.createEl("strong", { text: items.length || progress ? `待处理 · ${items.length}` : "本次入库" });
     if (progress) {
-      title.createSpan({ text: `${progress.index}/${progress.total}  ${progress.stage}`, attr: { role: "status" } });
+      title.createSpan({ text: progress.background ? `第 ${progress.index} / ${progress.total} 条` :
+        `${progress.index}/${progress.total}  ${progress.stage}`, attr: { role: "status" } });
+      if (progress.background) {
+        this.jobPanel = parent.createDiv({ cls: "yue-job" });
+        this.updateProgress();
+      }
       if (progress.total > progress.index) {
         button(title, progress.stopping ? "当前完成后暂停" : "暂停后续", "pause", () => queue.stop(), "yue-link").disabled = progress.stopping;
       }
@@ -295,7 +319,10 @@ export class CapturePane {
           new Notice("诊断信息已复制。");
         }, "yue-link");
       }
-      if (!progress) {
+      if (!progress && item.job) {
+        button(row, "接收结果", "refresh-cw", () => this.run([item]), "yue-link");
+        tool(row, "移出待处理，停止接收此任务", "x", () => queue.remove(item));
+      } else if (!progress) {
         const modes = row.createEl("select", { cls: "dropdown yue-mode", attr: { "aria-label": "此条提取方式" } });
         for (const [value, text] of Object.entries(TRANSCRIPT_MODES)) modes.createEl("option", { text, value });
         modes.value = item.mode || this.host.plugin.settings.transcriptMode;
@@ -321,6 +348,6 @@ export class CapturePane {
         () => this.host.proofread(receipt.path), "yue-link yue-review");
       button(row, "打开", "arrow-up-right", () => this.host.openNote(receipt.path), "yue-link");
     }
-    if (progress) hint(parent, "关闭面板后本批会继续处理。退出应用后，下次可手动继续。");
+    if (progress && !progress.background) hint(parent, "关闭面板后本批会继续处理。");
   }
 }

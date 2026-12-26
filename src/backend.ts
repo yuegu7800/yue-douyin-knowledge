@@ -4,6 +4,7 @@ import type {
   DiscoveryResponse,
   ExtractResult,
   HealthResponse,
+  JobUpdate,
   TranscriptMode,
   WhisperModel,
 } from "./contracts";
@@ -53,6 +54,31 @@ export class BackendClient {
       ...(local && transcriptMode !== "ocr" && hints.trim() ? { hotwords: hints.trim() } : {}),
       keep_media: false,
     });
+  }
+
+  get address(): string { return this.baseUrl; }
+
+  startJob(id: string, input: string, model: WhisperModel, mode: TranscriptMode, hints: string): Promise<JobUpdate> {
+    return this.jobRequest(id, {
+      url: input, model, transcript_mode: mode,
+      ...(mode !== "ocr" && hints.trim() ? { hotwords: hints.trim() } : {}),
+    });
+  }
+
+  jobStatus(id: string): Promise<JobUpdate> {
+    return this.jobRequest(id);
+  }
+
+  private async jobRequest(id: string, data?: Record<string, unknown>): Promise<JobUpdate> {
+    if (!this.isLocal || !/^[a-f0-9]{32}$/.test(id)) throw new Error("请连接提交任务时的本机服务。");
+    const reply = await this.json<JobUpdate>(data ? "/api/video/jobs" : "/api/video/jobs/status", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Source-Scout-Job": "1" },
+      body: JSON.stringify({ ...data, job_id: id }),
+    }, Math.min(this.timeoutMs, 15000));
+    if (reply.job_id !== id || !["running", "completed", "failed"].includes(reply.state)) {
+      throw new YueError("任务编号或状态不匹配，未写入笔记。", { code: "INVALID_JOB", stage: "request" });
+    }
+    return reply;
   }
 
   get isLocal(): boolean {

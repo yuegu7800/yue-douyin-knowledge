@@ -273,6 +273,27 @@ body .workspace-ribbon .yue-ribbon,
 .yue-studio .yue-diagnostic { white-space: pre-line; cursor: text; user-select: text; color: var(--text-muted); padding: 6px 0; }
 .yue-studio .yue-diagnostic button { display: flex; margin-top: 4px; }
 .yue-studio .yue-pending { margin-top: 22px; }
+.yue-studio .yue-job {
+  margin: 9px 0 6px;
+  padding: 12px 14px;
+  background: var(--yue-faint);
+  border-radius: var(--radius-m);
+  color: var(--text-normal);
+  font-size: var(--yue-small);
+}
+.yue-studio .yue-job .yue-row { flex-wrap: wrap; gap: 4px 12px; }
+.yue-studio .yue-job .yue-fill { flex-basis: 120px; color: var(--text-muted); }
+.yue-studio .yue-job strong { color: var(--yue-ink); }
+.yue-studio .yue-job progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: 9px 0;
+  border: 0;
+  accent-color: var(--yue-ink);
+}
+.yue-studio .yue-job progress::-webkit-progress-bar { background: var(--yue-line); border-radius: 4px; }
+.yue-studio .yue-job progress::-webkit-progress-value { background: var(--yue-ink); border-radius: 4px; }
 .yue-studio .yue-section-heading { display: flex; gap: 12px; align-items: center; margin: 14px 0 5px; justify-content: space-between; }
 .yue-studio .yue-item { border-bottom: 1px solid var(--yue-line); padding: 10px 0; gap: 9px; }
 .yue-studio .yue-item:last-child { border-bottom: 0; }

@@ -1,7 +1,7 @@
 {
   "id": "yue-douyin-knowledge",
   "name": "Source Scout",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "minAppVersion": "1.4.0",
   "description": "Find Douyin videos by keyword or paste share links to save captions, images and sources as Markdown notes.",
   "author": "yuegu7800",

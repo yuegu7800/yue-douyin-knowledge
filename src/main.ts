@@ -29,6 +29,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
   private healthRun = 0;
   private disposed = false;
   private storing = true;
+  private ready = false;
 
   override async onload(): Promise<void> {
     this.disposed = false;
@@ -45,7 +46,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
     this.library = new Library(this.app);
     this.queue = new ImportQueue(this.app, this.library, readQueue(this.saved.inbox), {
       save: () => this.saveSettings(),
-      changed: () => this.changed(),
+      changed: (progressOnly) => this.changed(progressOnly),
       check: (client) => this.checkService(client),
       report: (message) => { new Notice(message, 5000); },
     }, this.saved.heldThoughts);
@@ -129,6 +130,11 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
     this.registerDomEvent(button, "click", () => this.openStudio());
     this.changed();
     this.addSettingTab(new YueSettingsTab(this.app, this));
+    this.app.workspace.onLayoutReady(() => {
+      if (this.disposed) return;
+      this.ready = true;
+      if (this.queue.items.some((row) => row.job)) this.refresh();
+    });
     const handle = window.setTimeout(() => {
       if (!this.health && !this.checking && !this.serviceError) this.refresh();
     }, 1200);
@@ -177,18 +183,31 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
       checks?.douyin_browser?.available === false || checks?.douyin_browser?.enabled === false;
   }
 
-  private changed(): void {
+  private changed(progressOnly = false): void {
     if (this.disposed) return;
     const running = this.queue.progress;
     const total = this.queue.items.length;
-    const suffix = running ? `${running.index}/${running.total} ${running.stage}` :
+    const percent = running?.background?.percent;
+    const suffix = running ? `${running.index}/${running.total} ${running.stage}${percent == null ? "" : " " + percent + "%"}` :
       total ? `${total} 条待处理` : this.queue.held.length ? `${this.queue.held.length} 条新想法` : this.serviceLabel;
     this.status?.setText(`探知 · ${suffix}`);
-    this.studio?.updateStatus();
+    this.studio?.updateStatus(progressOnly);
   }
 
   refresh(): void {
-    if (!this.checking) void this.checkService().catch(() => undefined);
+    if (!this.checking && !this.disposed) void this.checkService().catch(() => undefined);
+  }
+
+  private resumeSubmitted(): void {
+    if (!this.ready || this.disposed || this.queue.progress || !this.health?.extraction_jobs) return;
+    const client = this.client();
+    if (!client.isLocal) return;
+    const submitted = this.queue.items.filter((item) =>
+      item.job?.server === client.address && (!item.error || item.error.includes("JOB_OFFLINE")));
+    if (!submitted.length) return;
+    // Never start an unsubmitted link or switch the user's editor on startup.
+    void this.queue.run(submitted, { ...this.settings, openAfterCreate: false }, client)
+      .catch((error) => { if (!this.disposed) new Notice(recoveryText(error), 6000); });
   }
 
   async checkService(client?: BackendClient): Promise<HealthResponse> {
@@ -203,7 +222,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
       if (seq === this.healthRun) { this.health = undefined; this.serviceError = recoveryText(error); }
       throw error;
     } finally {
-      if (seq === this.healthRun) { this.checking = false; this.changed(); }
+      if (seq === this.healthRun) { this.checking = false; this.changed(); this.resumeSubmitted(); }
     }
   }
 }

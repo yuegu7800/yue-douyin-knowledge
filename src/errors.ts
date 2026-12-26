@@ -56,6 +56,7 @@ export function recoveryText(error: unknown): string {
   const detail = describeError(error).replace(/https?:\/\/[^\s；]+/gi, "（链接已省略）");
   if (!(error instanceof YueError)) return detail.slice(0, 600);
   const hint = error.code?.includes("LOGIN") ? "请运行配套服务的 run-browser-login.bat，在抖音页面完成登录后再试。" :
+    error.code === "JOB_OFFLINE" ? "任务编号已保留。服务恢复后点「接收结果」，无需再次提交。" :
     error.code === "REQUEST_TIMEOUT" ? "服务可能仍在处理，稍后可重试。" :
     error.code === "BACKEND_UNREACHABLE" ? "请在配套服务目录运行 run-web.bat，再点「重新检查」。" :
     error.code === "OCR_NO_TEXT" ? "可以改用语音转写。" : "";

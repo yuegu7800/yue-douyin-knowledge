@@ -44,6 +44,22 @@ export class Library {
     return;
   }
 
+  // A reload can occur between creating the note and removing its job from data.json.
+  // Before the metadata index is ready, also check our own filenames and frontmatter.
+  async findPendingNote(id: string): Promise<TFile | undefined> {
+    if (!validId(id)) return;
+    const suffix = new RegExp("-" + id + "(?: \\(\\d+\\))?\\.md$");
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (!suffix.test(file.path)) continue;
+      const text = await this.app.vault.cachedRead(file);
+      if (text.startsWith('---\ndouyin_id: "' + id + '"\n') || text.startsWith('---\r\ndouyin_id: "' + id + '"\r\n')) {
+        this.remember(id, file);
+        return file;
+      }
+    }
+    return;
+  }
+
   async read(isCurrent: () => boolean, progress: (loaded: number, total: number) => void): Promise<Entry[]> {
     const eligible: { file: TFile; entry: Entry }[] = [];
     for (const file of this.app.vault.getMarkdownFiles()) {

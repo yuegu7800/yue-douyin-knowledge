@@ -1,6 +1,6 @@
 {
   "name": "yue-douyin-knowledge",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Source Scout for Obsidian - find, filter and collect sources as Markdown notes",
   "main": "main.js",
   "scripts": {
