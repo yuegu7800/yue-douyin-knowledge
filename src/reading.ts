@@ -46,6 +46,7 @@ export function promptFor(lens: Lens, bridge?: string): string {
 const field = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 
 export function entryFromMetadata(path: string, front: Record<string, unknown>, modified: number): Entry | undefined {
+  if (front.source_scout_export === true) return;
   const id = validId(front.douyin_id);
   if (!id && front.type !== "yue-excerpt") return;
   const url = douyinUrl(field(front.source_url) || field(front.source));

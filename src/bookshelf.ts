@@ -1,4 +1,5 @@
 import { Notice } from "obsidian";
+import { openTranscriptExport } from "./export";
 import { bestPassage, choosePair, LENSES, passages, promptFor, searchEntries, selectionAnchor,
   type Entry, type Lens, type Pair, type Passage } from "./reading";
 import { button, hint, icon, message, switcher, tool, warn, type Studio } from "./ui";
@@ -152,6 +153,10 @@ export class Bookshelf {
         meta.createSpan({ text: [row.author, labels[row.kind], dateText(row)].join(" · ") });
         if (row.reviewCount) button(meta, `校对 ${row.reviewCount} 处`, "check-check",
           () => this.host.proofread(row.path), "yue-link yue-review");
+        button(meta, "整理", "notebook-pen", () => this.host.organize(row.path), "yue-link");
+        button(meta, "导出", "download",
+          () => openTranscriptExport(this.host.plugin.app, row.path, this.host.plugin.settings.noteFolder), "yue-link")
+          .title = "导出 Markdown 副本，可选择是否带文案时间戳";
         const sample = bestPassage(row, this.query);
         const thoughtMatch = query && row.thought.toLocaleLowerCase().includes(query.toLocaleLowerCase());
         const snippet = thoughtMatch ? "我的想法 · " + row.thought : sample.text;

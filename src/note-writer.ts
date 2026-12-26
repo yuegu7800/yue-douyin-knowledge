@@ -57,7 +57,8 @@ export async function writeKnowledgeNote(app: App, settings: YueSettings, client
   await ensureFolder(app, folder);
   const path = availablePath(app, folder, noteFilename(result.title || "", id));
   const images = await saveImages(app, settings, client, result);
-  return app.vault.create(path, noteBody(result, sourceUrl, images, thought, settings.timestamps));
+  // Reading preferences never discard source positions or image numbers.
+  return app.vault.create(path, noteBody(result, sourceUrl, images, thought));
 }
 
 export async function createDocument(app: App, folder: string, title: string,
@@ -70,5 +71,5 @@ export async function createDocument(app: App, folder: string, title: string,
 export function writeClipping(app: App, settings: YueSettings, title: string, text: string): Promise<TFile> {
   const heading = title.trim() || "文字摘录 " + new Date().toISOString().slice(0, 10);
   return createDocument(app, `${settings.noteFolder}/摘录`, heading,
-    () => clippingBody(heading, text, settings.timestamps, new Date().toISOString()));
+    () => clippingBody(heading, text, true, new Date().toISOString()));
 }

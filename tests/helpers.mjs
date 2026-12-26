@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import ts from "typescript";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,11 +13,15 @@ export class TFile {
     this.stat = { mtime: Date.now(), size: 10 };
   }
 }
+export class TFolder {
+  constructor(path) { this.path = path; this.children = []; }
+}
 export function sourceModules(extra = {}) {
   const modules = new Map();
-  const obsidian = { TFile, normalizePath: (value) => value, ...extra };
+  const obsidian = { TFile, TFolder, normalizePath: (value) => value, requireApiVersion: () => true, ...extra };
   function load(name) {
     if (name === "obsidian") return obsidian;
+    if (["node:crypto", "node:http", "node:https"].includes(name)) return createRequire(import.meta.url)(name);
     if (modules.has(name)) return modules.get(name).exports;
     const filename = path.resolve(root, name + ".ts");
     const result = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -47,7 +52,7 @@ export function vault() {
     vault: {
       getMarkdownFiles: () => [...files.values()].filter((file) => file.path.endsWith(".md")),
       getAbstractFileByPath: (path) => files.get(path) || null,
-      createFolder: async (path) => { files.set(path, { path }); },
+      createFolder: async (path) => { files.set(path, new TFolder(path)); },
       createBinary: async (path, body) => create(path, body),
       create: async (path, body) => create(path, body),
       cachedRead: async (file) => contents.get(file.path),

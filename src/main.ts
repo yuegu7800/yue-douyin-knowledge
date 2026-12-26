@@ -1,4 +1,8 @@
-import { addIcon, Notice, Plugin, removeIcon, setIcon, TFile } from "obsidian";
+import { addIcon, Notice, Plugin, removeIcon, setIcon, TFile, type Editor } from "obsidian";
+import { LocalProgress, type SourceRequest } from "./organize-job";
+import { INITIAL, ModelKeys, preferences, type Preferences } from "./organize-model";
+import { fingerprint, normalized } from "./organize-source";
+import { bindCitations, LOCATE, openCitation } from "./organize-writer";
 import { BackendClient } from "./backend";
 import { DEFAULT_SETTINGS, ICON, type HealthResponse, type Section, type YueSettings } from "./contracts";
 import { recoveryText } from "./errors";
@@ -8,6 +12,7 @@ import { ImportQueue } from "./queue";
 import type { ReviewDraft } from "./proofread";
 import { entryFromMetadata } from "./reading";
 import { YueSettingsTab } from "./settings-tab";
+import { TimeDisplay } from "./time-display";
 import { parseShareInputs, readQueue, readSettings } from "./utils";
 
 const CRESCENT = '<path d="M46 8A42 42 0 1 0 91 64C61 76 30 45 46 8Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="7.4"/><path d="M61 13L91 32L61 51Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>';
@@ -16,6 +21,9 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
   override settings: YueSettings = { ...DEFAULT_SETTINGS };
   queue!: ImportQueue;
   library!: Library;
+  organizePreferences = { ...INITIAL };
+  organizeProgress!: LocalProgress;
+  modelKeys!: ModelKeys;
   readonly reviews = new Map<string, ReviewDraft>();
   readonly ideas = new Map<string, string>();
   readonly scratch = { share: "", thought: "", manual: "", heading: "" };
@@ -30,6 +38,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
   private disposed = false;
   private storing = true;
   private ready = false;
+  private timeDisplay!: TimeDisplay;
 
   override async onload(): Promise<void> {
     this.disposed = false;
@@ -43,6 +52,22 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
       this.storing = false;
       new Notice("探知 · 无法读取设置。仍可回看旧笔记，请用启动器修复设置。", 8000);
     }
+    this.organizeProgress = new LocalProgress(this.app);
+    this.modelKeys = new ModelKeys(this.app);
+    this.organizePreferences = preferences(this.saved.organize);
+    this.timeDisplay = new TimeDisplay(this.settings.timestamps);
+    this.registerMarkdownPostProcessor((el, ctx) => this.timeDisplay.render(el, ctx));
+    this.registerMarkdownPostProcessor((el, ctx) => bindCitations(this.app, el, ctx));
+    this.register(() => this.timeDisplay.dispose());
+    this.addCommand({
+      id: "toggle-reading-times", name: "切换探知笔记的阅读视图时间戳",
+      callback: () => {
+        const next = !this.settings.timestamps;
+        void this.setReadingTimes(next).then(() => {
+          new Notice(next ? "阅读视图已显示文案时间戳。" : "阅读视图已隐藏文案时间戳，原稿保留时间。");
+        }).catch((error) => new Notice(recoveryText(error)));
+      },
+    });
     this.library = new Library(this.app);
     this.queue = new ImportQueue(this.app, this.library, readQueue(this.saved.inbox), {
       save: () => this.saveSettings(),
@@ -87,6 +112,22 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
         return true;
       },
     });
+    this.addCommand({
+      id: "organize-note", name: "整理单篇笔记",
+      callback: () => this.openStudio("organize"),
+    });
+    this.addCommand({
+      id: "organize-current", name: "整理当前笔记或选中文字",
+      editorCheckCallback: (checking, editor, ctx) => {
+        if (!ctx.file || !/\.md$/i.test(ctx.file.path)) return false;
+        if (!checking) this.organizeEditor(ctx.file, editor);
+        return true;
+      },
+    });
+    this.registerObsidianProtocolHandler(LOCATE, async (params) => {
+      try { await openCitation(this.app, params); }
+      catch { new Notice("未能定位原句。请检查原稿是否变化或移动，使用稿首的原稿链接核对。"); }
+    });
     const canRead = (file: TFile | null): file is TFile => {
       if (!file) return false;
       const front = this.app.metadataCache.getFileCache(file)?.frontmatter;
@@ -109,6 +150,21 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
       if (links.length) menu.addItem((item) => item.setIcon(ICON).setTitle("用探知收集抖音链接")
         .onClick(() => this.openStudio("capture", links.join("\n"))));
       const file = ctx.file;
+      if (file && /\.md$/i.test(file.path)) {
+        const selected = editor.somethingSelected();
+        const from = editor.getCursor("from"), to = editor.getCursor("to");
+        menu.addItem((item) => item.setIcon("notebook-pen")
+          .setTitle(selected ? "用探知整理选中文字" : "用探知整理这篇笔记")
+          .onClick(() => {
+            const start = editor.getCursor("from"), end = editor.getCursor("to");
+            if (ctx.file !== file || selected !== editor.somethingSelected() || (selected &&
+              (start.line !== from.line || start.ch !== from.ch || end.line !== to.line || end.ch !== to.ch))) {
+              new Notice("选区已变化，请重新选择。");
+              return;
+            }
+            this.organizeEditor(file, editor);
+          }));
+      }
       if (canRead(file)) {
         const selection = editor.getSelection().trim();
         menu.addItem((item) => item.setIcon("book-open")
@@ -145,6 +201,7 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
     this.disposed = true;
     this.queue?.shutdown();
     this.studio?.close();
+    this.modelKeys?.clear();
     this.status = undefined;
     this.healthRun++;
   }
@@ -158,13 +215,46 @@ export default class YueDouyinKnowledgePlugin extends Plugin {
     modal.open();
   }
 
+  private organizeEditor(file: TFile, editor: Editor): void {
+    const input: SourceRequest = { path: file.path, editorDigest: fingerprint(normalized(editor.getValue())) };
+    if (editor.somethingSelected()) {
+      if (editor.listSelections().length !== 1) { new Notice("请只选择一段连续文字。"); return; }
+      input.range = { from: editor.posToOffset(editor.getCursor("from")), to: editor.posToOffset(editor.getCursor("to")) };
+    }
+    this.openStudio("organize");
+    this.studio?.chooseSource(input);
+  }
+
+  async saveOrganizePreferences(value: Preferences): Promise<void> {
+    const previous = this.organizePreferences;
+    this.organizePreferences = preferences(value);
+    try { await this.saveSettings(); }
+    catch (error) { this.organizePreferences = previous; throw error; }
+  }
+
   client(): BackendClient {
     return new BackendClient({ serverUrl: this.settings.serverUrl, timeoutSeconds: this.settings.requestTimeoutSeconds });
+  }
+
+  async setReadingTimes(visible: boolean): Promise<void> {
+    const previous = this.settings.timestamps;
+    if (visible === previous) return;
+    this.settings.timestamps = visible;
+    this.timeDisplay.setVisible(visible);
+    try { await this.saveSettings(); }
+    catch (error) {
+      if (this.settings.timestamps === visible) {
+        this.settings.timestamps = previous;
+        this.timeDisplay.setVisible(previous);
+      }
+      throw error;
+    } finally { this.changed(); }
   }
 
   saveSettings(): Promise<void> {
     if (!this.storing) return Promise.reject(new Error("设置读取失败，为保留原文件已暂停写入。"));
     const snapshot = { ...this.saved, ...this.settings, inbox: this.queue.items.map((item) => ({ ...item })),
+      organize: { ...this.organizePreferences },
       heldThoughts: this.queue.held.map((item) => ({ ...item })) };
     const write = this.writeChain.then(() => this.saveData(snapshot));
     this.writeChain = write.catch(() => undefined);

@@ -30,7 +30,9 @@ export class Library {
     if (!this.index) {
       this.index = new Map();
       for (const file of this.app.vault.getMarkdownFiles()) {
-        const key = validId(this.app.metadataCache.getFileCache(file)?.frontmatter?.douyin_id);
+        const front = this.app.metadataCache.getFileCache(file)?.frontmatter;
+        if (front?.source_scout_export === true) continue;
+        const key = validId(front?.douyin_id);
         if (key) {
           const duplicate = this.index.get(key);
           const hasText = (note: TFile): boolean => this.app.metadataCache.getFileCache(note)

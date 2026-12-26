@@ -36,7 +36,7 @@ function scenario(rows = [row()]) {
   const hooks = {
     save: async () => { snapshots.push(structuredClone(rows)); events.push(["save"]); },
     check: async () => ({ success: true, extraction_jobs: true }),
-    changed() {}, report() {},
+    changed() {}, report() {}, wait: async () => {},
   };
   const queue = new ImportQueue(env.app, library, rows, hooks);
   const run = () => queue.run(rows, settings, client);
@@ -73,7 +73,7 @@ test("save before submit, then a lost acknowledgement only causes status checks"
   assert.equal(await followJob(rows[0], settings, client, tracking), result);
   assert.equal(attempts, 1);
   assert.equal(polls, 3);
-  assert.ok(events.some(([, info]) => info?.label === "正在重连"));
+  assert.ok(events.some(([, info]) => info?.label === "确认是否已受理"));
   assert.ok(events.some(([, info]) => info?.percent === 59));
 });
 
@@ -145,8 +145,8 @@ test("cold-cache resume after a crash does not duplicate a committed note", asyn
   assert.ok(t.contents.get(path).includes("旧笔记"));
 });
 
-test("interruption, expiration and a busy service leave later items untouched", async () => {
-  for (const code of ["JOB_INTERRUPTED","JOB_NOT_FOUND","SERVICE_BUSY"]) {
+test("interruption and expiration require explicit retry and leave later items untouched", async () => {
+  for (const code of ["JOB_INTERRUPTED","JOB_NOT_FOUND"]) {
     const t=scenario([saved(), {input:"https://www.douyin.com/video/2",knownId:"2"}]);
     t.client.jobStatus=async()=>{throw new YueError("无法取得结果",{code});};
     await t.run();
@@ -155,6 +155,27 @@ test("interruption, expiration and a busy service leave later items untouched", 
     assert.equal(t.rows[1].error,undefined);
     assert.equal(t.contents.size,0);
   }
+});
+
+test("even a full busy response to a status check must keep the receipt and leave later items untouched", async () => {
+  const t = scenario([saved(), { input: "https://www.douyin.com/video/2", knownId: "2" }]);
+  let polls = 0;
+  t.client.jobStatus = async () => {
+    polls++;
+    throw new YueError("忙", { code: "SERVICE_BUSY", status: 409, stage: "request", retryable: true });
+  };
+  await t.run();
+  assert.equal(polls, 1);
+  assert.match(t.rows[0].error, /SERVICE_BUSY/);
+  assert.equal(t.rows[0].job.id, id);
+  assert.equal(t.rows[1].error, undefined);
+  assert.equal(t.contents.size, 0);
+  assert.deepEqual(t.events, [["save"]]);
+  t.client.jobStatus = async (key) => { assert.equal(key, id); return done; };
+  await t.queue.run([t.rows[0]], settings, t.client);
+  assert.equal(t.contents.size, 1);
+  assert.equal(t.rows[0].knownId, "2");
+  assert.equal(t.events.some(([op]) => op === "submit"), false);
 });
 
 test("a terminal task error keeps the original code and the next explicit retry starts a new job", async () => {

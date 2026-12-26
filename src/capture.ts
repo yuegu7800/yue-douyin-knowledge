@@ -14,6 +14,7 @@ export class CapturePane {
   private thought: HTMLInputElement;
   private heading: HTMLInputElement;
   private modeSelect: HTMLSelectElement;
+  private times: HTMLInputElement;
   private summary: HTMLElement;
   private feedback: HTMLElement;
   private pending: HTMLElement;
@@ -79,6 +80,15 @@ export class CapturePane {
     this.save = button(bar, "先存待处理", "", () => this.collect(false));
     this.submit = button(bar, "提取入库", "", () => this.collect(true), "yue-primary");
     this.submit.title = "Ctrl + Enter";
+    const option = root.createEl("label", { cls: "yue-row yue-time-setting" });
+    this.times = option.createEl("input", { type: "checkbox", attr: { "aria-label": "阅读视图显示时间戳" } });
+    option.createSpan({ text: "阅读视图显示时间戳" });
+    hint(option, "本库生效 · 原稿保留时间，导出时另选");
+    this.times.addEventListener("change", () => {
+      this.times.disabled = true;
+      void this.host.plugin.setReadingTimes(this.times.checked).catch((e) => this.fail(e))
+        .finally(() => { this.times.disabled = false; this.sync(); });
+    });
     this.feedback = root.createDiv({ cls: "yue-feedback", attr: { role: "status" } });
     this.pending = root.createDiv({ cls: "yue-pending" });
     const scratch = host.plugin.scratch;
@@ -141,9 +151,12 @@ export class CapturePane {
     const { links, repeated, skipped } = scanLinks(manual ? "" : text);
     const valid = manual ? !!text.trim() : links.length > 0;
     const queue = this.host.plugin.queue;
-    this.submit.disabled = !valid || this.busy || (!manual && !!queue.progress);
+    this.times.checked = this.host.plugin.settings.timestamps;
+    this.submit.disabled = !valid || this.busy || (!manual && !!queue.progress?.stopping);
     this.save.disabled = !valid || this.busy;
-    this.submit.setText(manual ? "保存摘录" : links.length > BATCH_SIZE ? "提取前 10 条" : "提取入库");
+    this.submit.setText(manual ? "保存摘录" : queue.progress
+      ? (links.length > BATCH_SIZE ? "前 10 条排队" : "排队提取")
+      : links.length > BATCH_SIZE ? "提取前 10 条" : "提取入库");
     if (manual) {
       const cues = text.includes("-->") ? parseCaptions(text).segments.length : 0;
       this.summary.setText(cues ? `已识别 ${cues} 条字幕 · 仅本地` : text ? `${text.trim().length} 字 · 仅本地` : "无需启动服务");
@@ -178,6 +191,7 @@ export class CapturePane {
         }
         this.feedback.setText("已保存到本库　");
         button(this.feedback, "打开摘录", "arrow-up-right", () => this.host.openNote(file.path), "yue-link");
+        button(this.feedback, "整理", "notebook-pen", () => this.host.organize(file.path), "yue-link");
         if (plugin.settings.openAfterCreate) await plugin.app.workspace.getLeaf(false).openFile(file);
         return;
       }
@@ -193,12 +207,13 @@ export class CapturePane {
       if (this.share.value === raw) this.share.value = "";
       const pendingConflict = result.existing && result.selected.some((entry) => entry.thought !== thought);
       if (!pendingConflict && this.thought.value.trim() === thought) this.thought.value = "";
-      this.feedback.setText([result.added ? `加入 ${result.added} 条` : "",
+      this.feedback.setText([result.added ? `已暂存 ${result.added} 条` : "",
         result.existing ? `${result.existing} 条已在本库或队列里` : "",
         pendingConflict && thought ? "未改动已有内容，想法保留在上方" : ""].filter(Boolean).join(" · "));
       if (run && result.selected.length) {
         this.feedback.empty();
-        await this.run(result.selected);
+        // The queue owns the asynchronous work. Keep capture usable during processing.
+        void this.run(result.selected);
       }
     } catch (error) { this.fail(error); }
     finally { this.busy = false; this.sync(); }
@@ -210,7 +225,7 @@ export class CapturePane {
     catch (error) {
       if (p.serviceError) {
         this.feedback.removeClass("is-error");
-        this.feedback.setText("已存到待处理。服务恢复后，点击「开始提取」继续。");
+        this.feedback.setText("已保留在待处理。服务恢复后，请选择要继续的作品。");
       } else this.fail(error);
     }
   }
@@ -224,10 +239,23 @@ export class CapturePane {
     line.createEl("strong", { text: detail.label });
     line.createSpan({ cls: "yue-fill", text: detail.position ?? "" });
     if (detail.percent !== undefined) line.createSpan({ text: String(detail.percent) + "%" });
+    if (detail.retrySeconds) {
+      const queue = this.host.plugin.queue;
+      const item = queue.progress!.item;
+      const stopping = !!queue.progress?.stopping;
+      line.createSpan({ text: stopping ? "正在暂停" : "尚未受理" });
+      hint(panel, "另一项提取正在运行。约 " + detail.retrySeconds + " 秒后自动再试，无需手动重试。");
+      const controls = panel.createDiv({ cls: "yue-row yue-wait-controls" });
+      button(controls, "暂停等待", "pause", () => queue.stop(), "yue-button").disabled = stopping;
+      button(controls, "取消此条排队", "x", () => queue.cancelWaiting(item), "yue-link").disabled = stopping;
+      hint(panel, "暂停会停下整批。取消只撤回这一条，链接和想法仍保留。关闭面板继续等候，退出库会停止等待。");
+      return;
+    }
     const bar = panel.createEl("progress", { attr: { "aria-label": detail.label + "进度" } });
     bar.max = 100;
     if (detail.percent !== undefined) bar.value = detail.percent;
-    const help = detail.label === "正在重连" ? "已保留任务，正在重新获取进度。" :
+    const help = detail.label === "确认是否已受理" ? "提交回执未到，只查询原任务，不会重复提交。" :
+      detail.label === "正在重连" || detail.label === "查询原任务" ? "已保留任务编号，正在重新获取进度。" :
       "可以关闭面板。请保持本地服务运行，完成后自动入库。";
     hint(panel, (detail.elapsed ? "已用 " + detail.elapsed + "　" : "") + help);
   }
@@ -276,6 +304,7 @@ export class CapturePane {
     }
     const title = parent.createDiv({ cls: "yue-row yue-section-heading" });
     title.createEl("strong", { text: items.length || progress ? `待处理 · ${items.length}` : "本次入库" });
+    const paused = queue.resumable;
     if (progress) {
       title.createSpan({ text: progress.background ? `第 ${progress.index} / ${progress.total} 条` :
         `${progress.index}/${progress.total}  ${progress.stage}`, attr: { role: "status" } });
@@ -283,33 +312,53 @@ export class CapturePane {
         this.jobPanel = parent.createDiv({ cls: "yue-job" });
         this.updateProgress();
       }
-      if (progress.total > progress.index) {
+      if (progress.total > progress.index && !progress.background?.retrySeconds) {
         button(title, progress.stopping ? "当前完成后暂停" : "暂停后续", "pause", () => queue.stop(), "yue-link").disabled = progress.stopping;
       }
     } else if (items.length) {
-      const batch = items.filter((entry) => !entry.error);
-      const count = Math.min(BATCH_SIZE, (batch.length || items.length));
-      button(title, `${batch.length ? "开始提取" : "重试"} ${count} 条`, "play",
-        () => this.run(batch.length ? batch : items), "yue-link");
-    }
-    if (!progress && items.length) {
-      const failures = items.filter((item) => item.error);
-      if (failures.length && failures.length < items.length) {
+      // Receiving a saved job must never implicitly start neighbouring drafts.
+      const receipts = items.filter((item) => item.job);
+      const drafts = items.filter((item) => !item.job && !item.error);
+      const failures = items.filter((item) => !item.job && item.error && !paused.includes(item));
+      const start = paused.length ? paused : receipts.length ? receipts : drafts.length ? drafts : failures;
+      const action = paused.length ? "继续已暂停" : receipts.length ? "接收已有结果" : drafts.length ? "提取暂存" : "重试";
+      button(title, `${action} ${Math.min(BATCH_SIZE, start.length)} 条`, "play",
+        () => this.run(start), "yue-link");
+      if (failures.length && start !== failures) {
         button(title, "只重试失败项 · " + Math.min(BATCH_SIZE, failures.length), "refresh-cw",
           () => this.run(failures), "yue-link");
       }
     }
     const list = parent.createDiv({ cls: "yue-list" });
-    for (const item of items.slice(0, this.expanded ? items.length : 6)) {
+    const ordered = progress ? queue.inProgressOrder() : items;
+    for (const item of ordered.slice(0, this.expanded ? ordered.length : 6)) {
       const row = list.createDiv({ cls: "yue-row yue-item" });
       const active = item === progress?.item;
-      icon(row, active ? "loader" : item.error ? "alert-circle" : "clock");
-      if (active) row.addClass("is-running");
-      if (item.error) row.addClass("has-error");
+      const position = queue.position(item);
+      const queued = position > 0;
+      const waiting = active && !!progress?.background?.retrySeconds;
+      const failed = !!item.error && !queued && !active;
+      icon(row, active && !waiting ? "loader" : failed ? "alert-circle" : "clock");
+      if (active && !waiting) row.addClass("is-running");
+      if (failed) row.addClass("has-error");
       const copy = row.createDiv({ cls: "yue-fill" });
       copy.createDiv({ cls: "yue-ellipsis", text: item.title || item.input });
       if (item.thought) hint(copy, item.thought).addClass("yue-ellipsis");
-      if (item.error) {
+      if (queued) {
+        hint(copy, progress?.stopping ? "即将暂停" : "已排队 · 前方 " + position + " 条");
+        button(row, "取消排队", "x", () => queue.cancelWaiting(item), "yue-link").disabled = !!progress?.stopping;
+      } else if (progress && !active && !item.error && !item.job) {
+        hint(copy, "仅暂存，不会自动开始");
+        button(row, "排队提取", "list-plus", () => this.run([item]), "yue-link").disabled = progress.stopping;
+      } else if (!progress && paused.includes(item)) {
+        hint(copy, "已暂停 · 链接已保留");
+      } else if (!progress && !failed && !item.job) {
+        hint(copy, "仅暂存，不会自动开始");
+      } else if (waiting) {
+        hint(copy, "正在等待服务空闲");
+      }
+      if (failed && item.error) {
+        if (item.job?.state === "completed") hint(copy, "提取已完成，可直接接收结果，无需重新计算。");
         const [first, ...more] = item.error.split("\n");
         const detail = copy.createEl("details");
         detail.createEl("summary", { text: first });
@@ -319,7 +368,9 @@ export class CapturePane {
           new Notice("诊断信息已复制。");
         }, "yue-link");
       }
-      if (!progress && item.job) {
+      if (progress && !active && !queued && (item.job || item.error)) {
+        button(row, item.job ? "排队接收" : "排队重试", "list-plus", () => this.run([item]), "yue-link").disabled = progress.stopping;
+      } else if (!progress && item.job) {
         button(row, "接收结果", "refresh-cw", () => this.run([item]), "yue-link");
         tool(row, "移出待处理，停止接收此任务", "x", () => queue.remove(item));
       } else if (!progress) {
@@ -346,8 +397,12 @@ export class CapturePane {
       row.createSpan({ cls: "yue-fill yue-ellipsis", text: receipt.title });
       if (receipt.differences) button(row, `校对 ${receipt.differences} 处`, "check-check",
         () => this.host.proofread(receipt.path), "yue-link yue-review");
+      button(row, "整理", "notebook-pen", () => this.host.organize(receipt.path), "yue-link");
       button(row, "打开", "arrow-up-right", () => this.host.openNote(receipt.path), "yue-link");
     }
     if (progress && !progress.background) hint(parent, "关闭面板后本批会继续处理。");
+    if (progress && !progress.background?.retrySeconds && progress.total > progress.index) {
+      hint(parent, "退出库会停止排队。重开后只接收已提交的任务，其余需手动开始。");
+    }
   }
 }

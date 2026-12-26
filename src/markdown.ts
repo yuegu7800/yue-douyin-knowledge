@@ -63,7 +63,7 @@ function transcriptLines(text: string, segments: Segment[], timed: boolean): str
   const full = text.trim().replace(/\r\n?/g, "\n");
   const rows = segments.filter((row) => row && typeof row.text === "string" && row.text.trim());
   const combined = rows.map((row) => row.text.trim()).join("\n");
-  if (!timed || !rows.length || !full.endsWith(combined)) return [readableText(full)];
+  if (!rows.length || !full.endsWith(combined)) return [readableText(full)];
   const lines: string[] = [];
   const description = full.slice(0, -combined.length).trim();
   if (description) lines.push(readableText(description), "");
@@ -73,7 +73,7 @@ function transcriptLines(text: string, segments: Segment[], timed: boolean): str
       page = row.image_index;
       lines.push("", `### 第 ${page} 张`, "");
     }
-    const label = row.start != null && Number.isFinite(row.start) && row.start >= 0
+    const label = timed && row.start != null && Number.isFinite(row.start) && row.start >= 0
       ? "`" + clockLabel(row.start) + "` " : "";
     lines.push(label + readableText(row.text.trim()) + "  ");
   }
@@ -105,8 +105,8 @@ function reviewLines(review: Review): string[] {
   const lines = ["## 校对线索", "", messages[review.status] || "未完成对照。", ""];
   for (const diff of review.differences) {
     lines.push(`> [!question] ${clockLabel(diff.start)} · 请核对原片`,
-      `> 字幕　${markDifference(diff.caption, diff.spoken)}  `,
-      `> 语音　${markDifference(diff.spoken, diff.caption)}`, "");
+      `> 字幕\u3000${markDifference(diff.caption, diff.spoken)}  `,
+      `> 语音\u3000${markDifference(diff.spoken, diff.caption)}`, "");
   }
   return lines;
 }

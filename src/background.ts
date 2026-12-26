@@ -14,6 +14,7 @@ export interface JobDisplay {
   elapsed?: string;
   position?: string;
   percent?: number;
+  retrySeconds?: number;
 }
 
 export function jobDisplay(update: JobUpdate): JobDisplay {
@@ -36,7 +37,7 @@ export function jobDisplay(update: JobUpdate): JobDisplay {
   return display;
 }
 
-function delay(ms: number, signal: AbortSignal): Promise<void> {
+export function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     if (signal.aborted) { resolve(); return; }
     const finish = (): void => {
@@ -51,7 +52,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
 
 function transient(error: unknown): boolean {
   return error instanceof YueError &&
-    (["BACKEND_UNREACHABLE", "REQUEST_TIMEOUT"].includes(error.code || "") ||
+    (["BACKEND_UNREACHABLE", "REQUEST_TIMEOUT", "INVALID_RESPONSE", "INVALID_JOB"].includes(error.code || "") ||
       [502, 503, 504].includes(error.status || 0));
 }
 
@@ -60,29 +61,43 @@ export interface Tracking {
   show: (detail: JobDisplay) => void;
   signal: AbortSignal;
   wait?: typeof delay;
+  waitForSlot?: (seconds: number) => Promise<boolean>;
 }
 
-/** Persist the identity before sending anything. A lost response can only trigger lookups. */
+/** Only the submit endpoint can positively decline a new request before starting a worker. */
+export function isBusyRejection(error: unknown): boolean {
+  return error instanceof YueError && error.code === "SERVICE_BUSY" && error.status === 409 &&
+    error.stage === "request" && error.retryable === true;
+}
+
+export function backoffSeconds(attempt: number): number {
+  return Math.min(30, 3 * 2 ** Math.min(attempt, 4));
+}
+
+/** Persist the ID before every send. After an uncertain acknowledgement, only look it up. */
 export async function followJob(
   row: QueueItem, settings: YueSettings, client: BackendClient, tracking: Tracking
 ): Promise<ExtractResult | undefined> {
   const { signal, show, wait = delay } = tracking;
-  const fresh = !row.job;
-  if (!row.job) {
-    const id = window.crypto.randomUUID().replace(/-/g, "");
-    row.job = { id, server: client.address };
-    try { await tracking.save(); }
-    catch (error) { row.job = undefined; throw error; }
-  }
-  if (signal.aborted) return;
-  const { id, server } = row.job;
+  let submit = !row.job;
+  const ticket = row.job ?? { id: window.crypto.randomUUID().replace(/-/g, ""), server: client.address };
+  const { id, server } = ticket;
   if (server !== client.address || !client.isLocal) {
     throw new Error("请切回提交任务时使用的本机服务，再接收结果。");
   }
-  let submit = fresh;
   let failures = 0;
-  show({ label: fresh ? "提交任务" : "接收进度" });
+  let busy = 0;
+  let uncertain = !submit && !ticket.state;
+  let missing = 0;
+  if (!submit) show({ label: ticket.state === "completed" ? "接收结果" : "查询原任务" });
   while (!signal.aborted) {
+    if (submit) {
+      row.job = ticket;
+      try { await tracking.save(); }
+      catch (error) { row.job = undefined; throw error; }
+      if (signal.aborted) return;
+      show({ label: "提交任务" });
+    }
     let reply: JobUpdate;
     try {
       reply = submit
@@ -90,27 +105,45 @@ export async function followJob(
         : await client.jobStatus(id);
     } catch (error) {
       if (signal.aborted) return;
+      if (submit && isBusyRejection(error) && tracking.waitForSlot) {
+        // There is no backend receipt. A vault reopen must leave this row idle.
+        row.job = undefined;
+        await tracking.save();
+        if (signal.aborted || !await tracking.waitForSlot(backoffSeconds(busy++))) return;
+        continue;
+      }
       if (!transient(error)) {
-        if (error instanceof YueError && ["SERVICE_BUSY", "INVALID_INPUT", "JOB_CONFLICT",
-          "JOB_INTERRUPTED", "JOB_NOT_FOUND"].includes(error.code ?? "")) row.job = undefined;
+        const code = error instanceof YueError ? error.code : undefined;
+        if (!submit && uncertain && code === "JOB_NOT_FOUND" && missing < 3) {
+          // A status request can overtake a delayed submit. Never replay it here.
+          show({ label: "确认是否已受理" });
+          await wait(2000 * 2 ** missing++, signal);
+          continue;
+        }
+        if (code === "JOB_INTERRUPTED" || code === "JOB_NOT_FOUND" ||
+            (submit && (code === "INVALID_INPUT" || code === "JOB_CONFLICT" || isBusyRejection(error)))) {
+          row.job = undefined;
+        }
         throw error;
       }
       if (++failures > 5) {
         throw new YueError("暂时无法取得后台进度。", { code: "JOB_OFFLINE", stage: "request", retryable: true });
       }
-      // Do not replay a start request even when its acknowledgement was lost.
+      if (submit) uncertain = true;
       submit = false;
-      show({ label: "正在重连" });
+      show({ label: uncertain ? "确认是否已受理" : "正在重连" });
       await wait(Math.min(10000, 1000 * 2 ** failures), signal);
       continue;
     }
     if (signal.aborted) return;
     failures = 0;
+    uncertain = false;
     submit = false;
     if (reply.state === "failed") {
       row.job = undefined;
       throw apiFailureToError(reply.failure, 500);
     }
+    row.job = { id, server, state: reply.state };
     if (reply.state === "completed") {
       if (!reply.result?.success) throw new Error("后台结果不完整，未写入笔记。");
       return reply.result;

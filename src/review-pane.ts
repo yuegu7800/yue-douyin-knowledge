@@ -2,7 +2,7 @@ import { Notice, TFile } from "obsidian";
 import { prepareReview, saveReview, type ReviewDraft } from "./proofread";
 import { button, hint, type Studio } from "./ui";
 
-function emphasize(parent: HTMLElement, text: string, other: string): void {
+export function emphasize(parent: HTMLElement, text: string, other: string): void {
   const a = Array.from(text), b = Array.from(other);
   let start = 0, end = 0;
   while (start < a.length && a[start] === b[start]) start++;

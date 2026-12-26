@@ -10,6 +10,7 @@ export interface Studio {
   findRelated: (url: string) => void;
   readPair: (path?: string) => void;
   searchLocal: (text: string) => void;
+  organize: (path: string) => void;
   proofread: (path: string) => Promise<void>;
   backFromReview: () => void;
   close: () => void;

@@ -12,7 +12,7 @@ export function dialogueCanvas(draft: Dialogue, title: string): string {
   const reference = (entry: Entry) =>
     ({ file: entry.path, ...(entry.section ? { subpath: "#" + entry.section } : {}) });
   const quote = (entry: Entry, part: Passage): string =>
-    `**${literal(singleLine(entry.author))}**　${part.time || ""}\n\n${literal(part.text).replace(/\n/g, "  \n")}`;
+    `**${literal(singleLine(entry.author))}**\u3000${part.time || ""}\n\n${literal(part.text).replace(/\n/g, "  \n")}`;
   const q1 = quote(pair.left, first);
   const q2 = quote(pair.right, second);
   const prompt = `## ${literal(title)}\n\n**${LENSES[lens]}**\n\n${promptFor(lens, pair.bridge)}`;

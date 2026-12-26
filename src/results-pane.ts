@@ -81,8 +81,9 @@ export class ResultsPane {
     this.all.disabled = this.clear.disabled = this.busy;
     this.selected.setText("已选 " + selected.size + " / " + BATCH_SIZE +
       (outside ? " · 含筛选外 " + outside + " 条" : ""));
-    this.add.setText("导入所选 · " + selected.size);
-    this.add.disabled = this.busy || !selected.size || !!this.host.plugin.queue.progress;
+    const progress = this.host.plugin.queue.progress;
+    this.add.setText((progress ? "排队导入 · " : "导入所选 · ") + selected.size);
+    this.add.disabled = this.busy || !selected.size || !!progress?.stopping;
     this.save.disabled = this.busy || !selected.size;
   }
 
@@ -137,7 +138,11 @@ export class ResultsPane {
     if (state === "saved") {
       const file = this.host.plugin.library.lookup(id);
       if (file) button(row, "已入库", "", () => this.host.openNote(file.path), "yue-link");
-    } else if (state === "queued") hint(row, "已在队列");
+    } else if (state === "queued") {
+      const queue = this.host.plugin.queue;
+      const item = queue.items.find((candidate) => candidateKey(candidate) === id);
+      hint(row, item && queue.position(item) >= 0 ? "本批处理中" : "已在待处理");
+    }
     const source = button(row, "原作", "external-link",
       () => { window.open(item.source_url, "_blank", "noopener,noreferrer"); }, "yue-link");
     source.setAttr("aria-label", "在抖音打开 " + item.title);
@@ -156,9 +161,8 @@ export class ResultsPane {
       const result = await queue.add(candidates);
       this.thought.value = "";
       this.model.chosen.clear();
-      if (!this.host.active()) return;
-      if (this.list.isConnected && this.list.getClientRects().length) this.host.navigate("capture");
-      if (run && !queue.progress && result.selected.length) {
+      if (this.host.active() && this.list.isConnected && this.list.getClientRects().length) this.host.navigate("capture");
+      if (run && result.selected.length) {
         // The queue owns processing. Let users keep searching while it runs.
         void queue.run(result.selected, settings, this.host.plugin.client()).catch((error) =>
           new Notice(recoveryText(error)));

@@ -4,6 +4,8 @@ import { CapturePane } from "./capture";
 import { ICON, type Section } from "./contracts";
 import { DiscoveryPane } from "./discovery";
 import { ReviewPane } from "./review-pane";
+import { OrganizePane } from "./organize-pane";
+import type { SourceRequest } from "./organize-job";
 import type YueDouyinKnowledgePlugin from "./main";
 import { button, hint, icon, message, warn, type Studio } from "./ui";
 
@@ -11,6 +13,7 @@ const SECTIONS: [Section, string, string][] = [
   ["capture", "收集", "inbox"],
   ["discover", "发现", "compass"],
   ["library", "回看", "book-open"],
+  ["organize", "整理", "notebook-pen"],
 ];
 
 export class StudioModal extends Modal implements Studio {
@@ -22,6 +25,7 @@ export class StudioModal extends Modal implements Studio {
   private capture!: CapturePane;
   private discover!: DiscoveryPane;
   private library!: Bookshelf;
+  private organizePage!: OrganizePane;
   private review!: ReviewPane;
   private reviewSource: Section = "library";
   private previous: Section = "capture";
@@ -36,23 +40,24 @@ export class StudioModal extends Modal implements Studio {
     this.titleEl.addClass("yue-brand");
     icon(this.titleEl, ICON);
     this.titleEl.createSpan({ text: "探知 · Source Scout" });
-    const nav = this.contentEl.createEl("nav", { cls: "yue-row yue-nav", attr: { "aria-label": "抖音知识库" } });
+    const nav = this.contentEl.createEl("nav", { cls: "yue-row yue-nav", attr: { "aria-label": "探知" } });
     for (const [key, label, symbol] of SECTIONS) {
       this.tabs.set(key, button(nav, label, symbol, () => this.navigate(key), "yue-tab"));
     }
     nav.createSpan({ cls: "yue-fill" });
     this.status = button(nav, "连接", "", () => this.navigate(this.section === "service" ? this.previous : "service"), "yue-service");
     this.status.title = "查看提取服务状态与帮助";
-    for (const key of ["capture", "discover", "library", "service", "review"] as const) {
+    for (const key of ["capture", "discover", "library", "organize", "service", "review"] as const) {
       this.pages.set(key, this.contentEl.createEl("section", { cls: "yue-page" }));
     }
     this.capture = new CapturePane(this, this.pages.get("capture")!);
     this.discover = new DiscoveryPane(this, this.pages.get("discover")!);
     this.library = new Bookshelf(this, this.pages.get("library")!);
     this.review = new ReviewPane(this, this.pages.get("review")!);
+    this.organizePage = new OrganizePane(this, this.pages.get("organize")!);
     this.visible = true;
     this.navigate(this.section, this.initial);
-    this.plugin.refresh();
+    if (this.section !== "organize") this.plugin.refresh();
     const frame = this.contentEl.ownerDocument.defaultView;
     frame?.requestAnimationFrame(() => {
       if (!this.visible) return;
@@ -71,6 +76,7 @@ export class StudioModal extends Modal implements Studio {
     for (const [key, btn] of this.tabs) btn.setAttr("aria-pressed", String(key === section));
     for (const [key, page] of this.pages) page.hidden = key !== section;
     this.status.setAttr("aria-pressed", String(section === "service"));
+    this.status.hidden = section === "organize";
     this.contentEl.scrollTop = 0;
     if (section === "capture") {
       if (text !== undefined) this.capture.prefill(text);
@@ -78,10 +84,19 @@ export class StudioModal extends Modal implements Studio {
     } else if (section === "discover") {
       this.discover.refresh();
       this.discover.focus();
+    } else if (section === "organize") {
+      this.organizePage.show();
     } else if (section === "library") {
       void this.library.load().then(() => { if (this.section === "library") this.library.focus(); }).catch(warn);
     }
     this.updateStatus();
+  }
+
+  organize(path: string): void { this.chooseSource({ path }); }
+
+  chooseSource(request: SourceRequest): void {
+    this.navigate("organize");
+    void this.organizePage.choose(request).catch(warn);
   }
 
   proofread(path: string): Promise<void> {
@@ -136,7 +151,7 @@ export class StudioModal extends Modal implements Studio {
       this.capture.update();
       if (!running) this.library.invalidate();
     }
-    if (this.section === "discover" && this.importing !== !!running) this.discover.refresh();
+    if (this.section === "discover" && (this.importing !== !!running || running)) this.discover.refresh();
     this.importing = !!running;
     if (this.section === "service") this.service();
   }
@@ -169,7 +184,8 @@ export class StudioModal extends Modal implements Studio {
       const browser = checks?.douyin_browser;
       const fixes: string[] = [];
       if (p.health.extraction_jobs && p.client().isLocal) {
-        hint(root, "支持后台提取。保持本地服务运行，重开这个库会自动接收已提交的任务。");
+        hint(root, "支持后台提取。关闭面板后会继续排队。退出库后仅已受理的任务继续，重开原库会接收结果。");
+        hint(root, "处理中停止服务会中断该任务，需要重试。已完成的结果可从原服务接收。");
       } else {
         fixes.push("当前连接使用同步提取，长视频可能超时。后台提取需要 1.2.1 或更新版本的本机服务。");
       }
@@ -201,6 +217,7 @@ export class StudioModal extends Modal implements Studio {
 
   override onClose(): void {
     this.capture?.rememberDraft();
+    this.organizePage?.close();
     this.visible = false;
     this.closed();
     this.contentEl.empty();

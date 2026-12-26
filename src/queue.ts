@@ -1,18 +1,19 @@
 import type { App, TFile } from "obsidian";
 import type { BackendClient } from "./backend";
-import { followJob, type JobDisplay } from "./background";
+import { backoffSeconds, delay, followJob, isBusyRejection, type JobDisplay } from "./background";
 import { BATCH_SIZE, type Candidate, type HealthResponse, type HeldThought, type QueueItem, type Receipt, type YueSettings } from "./contracts";
 import { recoveryText, YueError } from "./errors";
 import type { Library } from "./library";
 import { createDocument, writeKnowledgeNote } from "./note-writer";
 import { clippingBody } from "./markdown";
-import { candidateKey, douyinUrl, idFromUrl, safeFolder, validId } from "./utils";
+import { candidateKey, douyinUrl, idFromUrl, isRecord, safeFolder, validId } from "./utils";
 
 interface Hooks {
   save: () => Promise<void>;
   changed: (progressOnly?: boolean) => void;
   check: (client: BackendClient) => Promise<HealthResponse>;
   report: (message: string) => void;
+  wait?: typeof delay;
 }
 
 export interface Progress {
@@ -24,7 +25,19 @@ export interface Progress {
   background?: JobDisplay;
 }
 
+interface Request {
+  item: QueueItem;
+  settings: YueSettings;
+  client: BackendClient;
+}
+
+const UNSENT = Symbol("unsent");
+
 export class ImportQueue {
+  // Only explicit requests enter this FIFO. The inbox and its saved drafts are separate.
+  private readonly planned: Request[] = [];
+  private slotWait?: AbortController;
+  private paused: QueueItem[] = [];
   readonly receipts: Receipt[] = [];
   readonly held: HeldThought[] = [];
   private readonly releasing = new Set<HeldThought>();
@@ -40,7 +53,8 @@ export class ImportQueue {
     savedThoughts?: unknown
   ) {
     if (Array.isArray(savedThoughts)) for (const item of savedThoughts) {
-      const id = validId(item?.id);
+      if (!isRecord(item)) continue;
+      const id = validId(item.id);
       if (id && typeof item.path === "string" && typeof item.text === "string" && item.text.trim()) {
         this.held.push({ id, path: item.path, text: item.text });
       }
@@ -68,7 +82,7 @@ export class ImportQueue {
       const source = this.library.lookup(item.id);
       const title = "重读 · " + (source?.basename || item.id);
       file = await createDocument(this.app, folder + "/摘录", title, (path) =>
-        clippingBody(title, item.text, false, new Date().toISOString()) +
+        clippingBody(title, item.text, true, new Date().toISOString()) +
         "\n## 来源\n\n" + (source ? this.app.fileManager.generateMarkdownLink(source, path) :
           "作品编号 " + item.id) + "\n");
     }
@@ -86,9 +100,54 @@ export class ImportQueue {
   }
 
   shutdown(): void { this.disposed = true; this.shutdownSignal.abort(); this.stop(); }
+
+  get resumable(): QueueItem[] {
+    return this.paused.filter((item) => this.items.includes(item));
+  }
+
+  position(item: QueueItem): number {
+    return this.planned.findIndex((request) => request.item === item);
+  }
+
+  inProgressOrder(): QueueItem[] {
+    const first = new Set(this.planned.map(({ item }) => item));
+    return [...first, ...this.items.filter((item) => !first.has(item))];
+  }
+
   stop(): void {
-    if (this.progress) this.progress.stopping = true;
+    if (!this.progress) return;
+    this.progress.stopping = true;
+    this.slotWait?.abort();
     this.hooks.changed();
+  }
+
+  /** Withdraw only unsubmitted work. Never abort an accepted or uncertain request. */
+  cancelWaiting(item: QueueItem): void {
+    const at = this.position(item);
+    if (!this.progress || at === -1 || this.progress.stopping) return;
+    if (at === 0) {
+      this.slotWait?.abort();
+    } else {
+      this.planned.splice(at, 1);
+      this.progress.total--;
+      this.hooks.changed();
+    }
+  }
+
+  private async waitForSlot(seconds: number): Promise<boolean> {
+    if (this.disposed || this.progress?.stopping) return false;
+    const timer = this.slotWait = new AbortController();
+    const label = "等待服务空闲";
+    this.step(label, { label, retrySeconds: seconds });
+    try {
+      await (this.hooks.wait ?? delay)(seconds * 1000, timer.signal);
+      if (timer.signal.aborted || this.disposed || this.progress?.stopping) return false;
+      // Remove the cancel control before the next checkpoint or network request.
+      this.step("准备提交");
+      return true;
+    } finally {
+      this.slotWait = undefined;
+    }
   }
 
   async add(candidates: Candidate[]): Promise<{ added: number; existing: number; selected: QueueItem[] }> {
@@ -159,7 +218,8 @@ export class ImportQueue {
   }
 
   private step(label: string, background?: JobDisplay): void {
-    const progressOnly = !!(this.progress?.background && background);
+    const progressOnly = !!(this.progress?.background && background) &&
+      !this.progress.background.retrySeconds && !background?.retrySeconds;
     if (this.progress) {
       this.progress.stage = label;
       this.progress.background = background;
@@ -167,7 +227,8 @@ export class ImportQueue {
     this.hooks.changed(progressOnly);
   }
 
-  private async handle(item: QueueItem, settings: YueSettings, client: BackendClient, health: HealthResponse): Promise<TFile | undefined> {
+  private async handle(item: QueueItem, settings: YueSettings, client: BackendClient,
+    health: HealthResponse): Promise<TFile | typeof UNSENT | undefined> {
     if (!item.knownId) {
       this.step("识别作品");
       const info = await client.info(item.input);
@@ -187,17 +248,38 @@ export class ImportQueue {
     if (mode === "compare" && !health.transcription_modes?.includes("compare")) {
       throw new Error("当前服务不支持对照，请更新本地服务或改用自动提取。");
     }
-    if (this.disposed) return;
+    if (this.disposed || this.progress?.stopping) return UNSENT;
     const background = client.isLocal && health.extraction_jobs === true;
     if (item.job && !background) throw new Error("请重新连接支持后台提取的本机服务，再接收结果。");
-    if (!background) this.step(mode === "compare" ? "对照字幕和语音" : "提取文案");
-    const result = background
-      ? await followJob(item, settings, client, {
-        signal: this.shutdownSignal.signal, save: this.hooks.save,
+    const waitForSlot = async (seconds: number): Promise<boolean> =>
+      await this.waitForSlot(seconds) && !this.library.lookup(item.knownId);
+    let result;
+    if (background) {
+      result = await followJob(item, settings, client, {
+        signal: this.shutdownSignal.signal, save: this.hooks.save, wait: this.hooks.wait, waitForSlot,
         show: (info) => this.step(info.label, info),
-      })
-      : await client.extract(item.input, settings.whisperModel, mode, settings.whisperHints);
-    if (this.disposed || !result) return;
+      });
+    } else {
+      // Legacy requests have no receipt. Only an explicit local refusal can be retried.
+      for (let attempt = 0; !this.disposed; attempt++) {
+        this.step(mode === "compare" ? "对照字幕和语音" : "提取文案");
+        try {
+          result = await client.extract(item.input, settings.whisperModel, mode, settings.whisperHints);
+          break;
+        } catch (error) {
+          if (!client.isLocal || !isBusyRejection(error)) throw error;
+          if (!await waitForSlot(backoffSeconds(attempt))) break;
+        }
+      }
+    }
+    if (this.disposed) return UNSENT;
+    if (!result) {
+      const saved = this.library.lookup(item.knownId);
+      if (!saved) return UNSENT;
+      this.hold(saved, item.knownId, item.thought);
+      this.record(saved, "duplicate", item.title);
+      return;
+    }
     const id = validId(result.video_id);
     if (!id || item.knownId !== id) {
       item.job = undefined;
@@ -209,7 +291,7 @@ export class ImportQueue {
       this.record(found, "duplicate", result.title);
       return;
     }
-    this.step("写入笔记");
+    this.step(background ? "提取完成，写入笔记" : "写入笔记");
     const file = await writeKnowledgeNote(
       this.app, settings, client, result, result.source_url || item.input, item.thought
     );
@@ -219,31 +301,52 @@ export class ImportQueue {
   }
 
   async run(selection: QueueItem[], settings: YueSettings, client: BackendClient): Promise<void> {
-    if (this.disposed || this.progress) return;
-    const selected = [...new Set(selection)].filter((item) => this.items.includes(item)).slice(0, BATCH_SIZE);
+    if (this.disposed || this.progress?.stopping) return;
+    const selected = [...new Set(selection)].filter((item) => this.items.includes(item))
+      .slice(0, BATCH_SIZE).filter((item) => this.position(item) < 0);
     if (!selected.length) return;
     safeFolder(settings.noteFolder);
     const config = { ...settings };
+    this.paused = this.paused.filter((item) => !selected.includes(item));
+    for (const item of selected) this.planned.push({ item, settings: config, client });
+    if (this.progress) {
+      this.progress.total += selected.length;
+      this.hooks.changed();
+      return;
+    }
+
     let last: TFile | undefined;
     let added = 0;
     let skipped = 0;
     let failures = 0;
-    this.progress = { total: selected.length, index: 1, item: selected[0]!, stage: "检查连接", stopping: false };
-    this.hooks.changed();
+    let checked: BackendClient | undefined;
+    let health: HealthResponse | undefined;
+    this.progress = { total: selected.length, index: 0, item: selected[0]!, stage: "检查连接", stopping: false };
     try {
-      const health = await this.hooks.check(client);
-      for (const [i, item] of selected.entries()) {
-        if (this.disposed || this.progress.stopping) break;
+      while (this.planned.length && !this.disposed && !this.progress.stopping) {
+        const request = this.planned[0]!;
+        const { item } = request;
         this.progress.item = item;
-        this.progress.index = i + 1;
-        this.progress.background = undefined;
+        this.progress.index++;
+        this.step("检查连接");
+        if (!health || checked !== request.client) {
+          health = await this.hooks.check(request.client);
+          checked = request.client;
+        }
+        if (this.disposed || this.progress.stopping) break;
         item.error = undefined;
         let pause = false;
         try {
-          const file = await this.handle(item, config, client, health);
+          const file = await this.handle(item, request.settings, request.client, health);
           if (this.disposed) return;
-          if (file) { last = file; added++; } else skipped++;
-          this.forget(item);
+          if (file === UNSENT) {
+            if (this.progress.stopping) break;
+            // Cancel waiting only. The URL and its thought stay in the inbox.
+          } else {
+            if (file) { last = request.settings.openAfterCreate ? file : undefined; added++; }
+            else skipped++;
+            this.forget(item);
+          }
         } catch (error) {
           if (this.disposed) return;
           failures++;
@@ -254,18 +357,22 @@ export class ImportQueue {
           ].includes(error.code || "");
         }
         await this.hooks.save();
-        this.hooks.changed();
+        this.planned.shift();
         if (pause) break;
       }
-      if (!this.disposed) {
-        const left = selected.length - added - skipped - failures;
-        this.hooks.report([`已保存 ${added} 篇`, skipped ? `已有 ${skipped} 篇` : "",
-          failures ? `${failures} 条可重试` : "", left ? `${left} 条待处理` : ""].filter(Boolean).join(" · "));
-        if (last && config.openAfterCreate) await this.app.workspace.getLeaf(false).openFile(last);
-      }
     } finally {
+      if (this.progress.stopping && !this.disposed) {
+        this.paused = [...new Set([...this.paused, ...this.planned.map(({ item }) => item)])];
+      }
+      this.planned.length = 0;
       this.progress = undefined;
       this.hooks.changed();
+    }
+    if (!this.disposed) {
+      const pending = this.items.length;
+      this.hooks.report([`已保存 ${added} 篇`, skipped ? `已有 ${skipped} 篇` : "",
+        failures ? `${failures} 条需处理` : "", pending ? `待处理 ${pending} 条` : ""].filter(Boolean).join(" · "));
+      if (last) await this.app.workspace.getLeaf(false).openFile(last);
     }
   }
 }

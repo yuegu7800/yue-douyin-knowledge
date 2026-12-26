@@ -135,7 +135,7 @@ export interface Candidate {
 
 export interface QueueItem extends Candidate {
   error?: string;
-  job?: { id: string; server: string };
+  job?: { id: string; server: string; state?: "running" | "completed" };
 }
 
 export interface Receipt {
@@ -151,4 +151,4 @@ export interface HeldThought {
   id: string;
 }
 
-export type Section = "capture" | "discover" | "library" | "service" | "review";
+export type Section = "capture" | "discover" | "library" | "organize" | "service" | "review";

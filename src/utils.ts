@@ -21,6 +21,10 @@ export function normalizeServerUrl(value: string): string {
   return parsed.href.replace(/\/+$/, "");
 }
 
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export function validId(value: unknown): string | undefined {
   // Treat work IDs as strings throughout. Most IDs exceed Number.MAX_SAFE_INTEGER.
   if (typeof value !== "string" && !(typeof value === "number" && Number.isSafeInteger(value))) return;
@@ -115,7 +119,7 @@ export function fileExtensionFromUrl(value: string): string {
 }
 
 export function isMode(value: unknown): value is TranscriptMode {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(TRANSCRIPT_MODES, value);
+  return typeof value === "string" && Object.keys(TRANSCRIPT_MODES).includes(value);
 }
 
 export function readSettings(stored: Record<string, unknown>): YueSettings {
@@ -144,7 +148,7 @@ export function readQueue(value: unknown): QueueItem[] {
   if (!Array.isArray(value)) return [];
   const items: QueueItem[] = [];
   for (const item of value) {
-    if (!item || typeof item.input !== "string") continue;
+    if (!isRecord(item) || typeof item.input !== "string") continue;
     const input = douyinUrl(item.input);
     if (!input) continue;
     items.push({
@@ -153,9 +157,11 @@ export function readQueue(value: unknown): QueueItem[] {
       thought: typeof item.thought === "string" ? item.thought : undefined,
       mode: isMode(item.mode) ? item.mode : undefined,
       error: typeof item.error === "string" ? item.error : undefined,
-      job: typeof item.job?.id === "string" && /^[a-f0-9]{32}$/.test(item.job.id) &&
+      job: isRecord(item.job) && typeof item.job.id === "string" && /^[a-f0-9]{32}$/.test(item.job.id) &&
         typeof item.job.server === "string" && validId(item.knownId)
-        ? { id: item.job.id, server: item.job.server } : undefined,
+        ? { id: item.job.id, server: item.job.server,
+          state: item.job.state === "running" || item.job.state === "completed" ? item.job.state : undefined }
+        : undefined,
     });
   }
   return items;

@@ -41,7 +41,7 @@ export function prepareReview(path: string, original: string): ReviewDraft {
   const used = new Set<number>();
   const blocks = notes.split(/^> \[!question\] /m).slice(1);
   for (const block of blocks) {
-    const match = block.match(/^((?:\d+:)?\d{2}:\d{2}(?:\.\d{1,3})?) · 请核对原片\n> 字幕　(.+)\n> 语音　(.+)/);
+    const match = block.match(/^((?:\d+:)?\d{2}:\d{2}(?:\.\d{1,3})?) · 请核对原片\n> 字幕\u3000(.+)\n> 语音\u3000(.+)/);
     if (!match) continue;
     const time = match[1]!;
     const caption = unmark(match[2]!);

@@ -59,8 +59,15 @@ export class YueSettingsTab extends PluginSettingTab {
             validate: (value) => Array.from(value).length > 160 ? "提示词最多 160 字。" : undefined },
         },
         {
-          name: "标注时间与图片序号", desc: "新笔记保留服务返回的片段位置，方便核对来源。",
+          name: "阅读视图显示时间戳", desc: "只切换本库探知文案的行首时间。原稿、图片序号和校对定位都保留，导出副本时单独选择。",
           control: { type: "toggle", key: "timestamps", defaultValue: defaults.timestamps },
+        },
+      ] },
+      { heading: "整理单篇笔记", items: [
+        {
+          name: "校订与学习笔记",
+          desc: "在整理页选择原稿、设置模型和本库默认成稿。只在确认范围和调用上限后发送。",
+          action: () => this.plugin.openStudio("organize"),
         },
       ] },
       { heading: "保存到本库", items: [
@@ -96,6 +103,10 @@ export class YueSettingsTab extends PluginSettingTab {
   override async setControlValue(key: string, value: unknown): Promise<void> {
     if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, key)) return;
     try {
+      if (key === "timestamps" && typeof value === "boolean") {
+        await this.plugin.setReadingTimes(value);
+        return;
+      }
       if (key === "serverUrl") value = normalizeServerUrl(String(value));
       if (key === "whisperHints" && Array.from(String(value)).length > 160) throw new Error("提示词最多 160 字。");
       if (key === "noteFolder" || key === "attachmentFolder") value = safeFolder(String(value));

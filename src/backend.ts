@@ -151,6 +151,13 @@ export class BackendClient {
       });
     }
     if (response.status < 200 || response.status >= 300) {
+      // An incomplete envelope must never be treated as proof of non-acceptance.
+      if (response.status === 409 && (!payload || typeof payload !== "object" ||
+          !("success" in payload) || payload.success !== false)) {
+        throw new YueError("未收到明确的任务回执。", {
+          code: "INVALID_RESPONSE", stage: "response", status: response.status,
+        });
+      }
       throw apiFailureToError(payload, response.status);
     }
     if (!payload || typeof payload !== "object" || !("success" in payload)) {

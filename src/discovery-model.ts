@@ -1,5 +1,5 @@
 import { BATCH_SIZE, type Candidate, type DiscoveryItem, type TranscriptMode } from "./contracts";
-import { douyinUrl, idFromUrl, validId } from "./utils";
+import { douyinUrl, idFromUrl, isRecord, validId } from "./utils";
 
 export type Kind = "all" | "video" | "image";
 export type Availability = "new" | "queued" | "saved";
@@ -23,7 +23,7 @@ export function normalizeResults(raw: unknown): DiscoveryItem[] {
   if (!Array.isArray(raw)) return [];
   const works = new Map<string, DiscoveryItem>();
   for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
+    if (!isRecord(item)) continue;
     const id = validId(item.video_id);
     const link = typeof item.source_url === "string" && douyinUrl(item.source_url);
     if (!id || !link || idFromUrl(link) !== id || works.has(id)) continue;
